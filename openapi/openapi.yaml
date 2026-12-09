@@ -10,14 +10,14 @@ info:
     - 前端请求统一附带 `X-Requested-With: XMLHttpRequest` 请求头。
 
     ## 典型选课调用链路
-    1. `POST /studentui/initstudinfo`：获取当前登录学生基本信息与学号（`studBasis.basisNo`）。
-    2. `POST /selectcourse/initSelCourses`：获取已选/已录取课程、学分统计及当前选课学期编号（`sct.selectSemester.semesterNo`）。
-    3. `POST /selectcourse/initTSCourses`：使用学号与学期编号获取培养方案内各课程（提取 `courseCode`）与通识/选修分类（`tsCourses.courseCategory`、`tsCourses.tsCourseMapWidthCategory`）。
-    4. `POST /selectcourse/initSCC`：（可选）针对选修/选择性必修类，按 `smallSort` 查询该类别下可选的 `courseCode`。
-    5. `POST /selectcourse/initACC`：按 `courseCode` 查询课程详情及所有可选教学班/教师（提取教学班 `cttId`）。
-    6. `POST /selectcourse/scConflictCheck`：使用 `cttId` 进行选课冲突检测。
-    7. `POST /selectcourse/scSubmit`：使用 `cttId` 与 `needMaterial` 提交选课。
-    8. `POST /selectcourse/cancelSC`：使用 `courseCode`、`classNo`、`cancelType` 取消已选课程。
+    1. `get_student_info`（`POST /studentui/initstudinfo`）：获取当前登录学生姓名与学号（`studBasis.basisNo`）。
+    2. `get_selected_courses`（`POST /selectcourse/initSelCourses`）：获取已选/已录取课程、学分统计及当前选课学期编号（`sct.selectSemester.semesterNo`）。
+    3. `get_training_plan_courses`（`POST /selectcourse/initTSCourses`）：使用学号与学期编号获取培养方案内各课程（提取 `courseCode`）与通识/选修分类。
+    4. `list_category_courses`（`POST /selectcourse/initSCC`）：（可选）针对选修/选择性必修类，按 `smallSort` 查询该类别下可选的 `courseCode`。
+    5. `list_course_classes`（`POST /selectcourse/initACC`）：按 `courseCode` 查询课程详情及所有可选教学班/教师（提取教学班 `cttId`）。
+    6. `check_course_conflict`（`POST /selectcourse/scConflictCheck`）：使用 `cttId` 进行选课冲突检测。
+    7. `select_course`（`POST /selectcourse/scSubmit`）：使用 `cttId` 与 `needMaterial` 提交选课。
+    8. `drop_course`（`POST /selectcourse/cancelSC`）：使用 `courseCode`、`classNo`、`cancelType` 退选已选课程。
 
     ## 字段说明
     文档严格保留了教务系统后端接口的原始字段拼写（如 `catetory`、`tsCourseMapNoCagegory`、`tsCourseMapWidthCategory`、`orgnizationId`、`teachCanlendar`）。
@@ -39,21 +39,21 @@ security:
 
 paths:
   /studentui/initstudinfo:
-    $ref: './paths/initStudInfo.yaml'
+    $ref: './paths/get_student_info.yaml'
   /selectcourse/initSelCourses:
-    $ref: './paths/initSelCourses.yaml'
+    $ref: './paths/get_selected_courses.yaml'
   /selectcourse/initTSCourses:
-    $ref: './paths/initTSCourses.yaml'
+    $ref: './paths/get_training_plan_courses.yaml'
   /selectcourse/initSCC:
-    $ref: './paths/initSCC.yaml'
+    $ref: './paths/list_category_courses.yaml'
   /selectcourse/initACC:
-    $ref: './paths/initACC.yaml'
+    $ref: './paths/list_course_classes.yaml'
   /selectcourse/scConflictCheck:
-    $ref: './paths/scConflictCheck.yaml'
+    $ref: './paths/check_course_conflict.yaml'
   /selectcourse/scSubmit:
-    $ref: './paths/scSubmit.yaml'
+    $ref: './paths/select_course.yaml'
   /selectcourse/cancelSC:
-    $ref: './paths/cancelSC.yaml'
+    $ref: './paths/drop_course.yaml'
 
 components:
   securitySchemes:

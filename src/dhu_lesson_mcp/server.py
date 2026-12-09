@@ -22,6 +22,7 @@ from dhu_lesson_mcp.cookie_bridge import (
     parse_session_cookies,
 )
 from dhu_lesson_mcp.openapi_loader import DEFAULT_OPENAPI_PATH, load_openapi_spec
+from dhu_lesson_mcp.response_filter import filter_response_payload
 
 DEFAULT_TIMEOUT = 30.0
 DEFAULT_REFERER = "https://jwgl.dhu.edu.cn/dhu/selectcourse/toSH"
@@ -74,14 +75,14 @@ SERVER_INSTRUCTIONS = """
 
 ## 推荐调用流程
 1. 读取资源 `dhu://cookie/status`，确认 Cookie 状态为 `ready`。
-2. 调用 `initStudInfo` 获取当前登录学生的学号（`studBasis.basisNo`）、姓名与班级信息。
-3. 调用 `initSelCourses` 获取当前已选/已录取课程、学分统计与当前选课学期编号（`sct.selectSemester.semesterNo`）。
-4. 调用 `initTSCourses`（传入学号 `studNo`、学期编号 `scSemester`、`type="selectCourse"`）获取培养方案课程列表（提取 `courseCode`）与通识/选修小类列表。
-5. 如需查询选修/选择性必修类课程，调用 `initSCC`（传入小类名称 `smallSort`）获取可选课程及 `courseCode`。
-6. 调用 `initACC`（传入 `courseCode`）查询该课程详情及所有可选教学班/教师（提取教学班 `cttId`）。
-7. 选课前调用 `scConflictCheck`（传入 `cttId`）进行冲突检测。
-8. 调用 `scSubmit`（传入 `cttId` 和 `needMaterial`）提交选课。
-9. 如需退选，调用 `cancelSC`（传入 `courseCode`、`classNo`、`cancelType`）。
+2. 调用 `get_student_info` 获取当前登录学生的学号（`studBasis.basisNo`）和姓名（`studBasis.basisName`）。
+3. 调用 `get_selected_courses` 获取当前已选/已录取课程、学分统计与当前选课学期编号（`sct.selectSemester.semesterNo`）。
+4. 调用 `get_training_plan_courses`（传入学号 `studNo`、学期编号 `scSemester`、`type="selectCourse"`）获取培养方案课程列表（提取 `courseCode`）与通识/选修小类列表。
+5. 如需查询选修/选择性必修类课程，调用 `list_category_courses`（传入小类名称 `smallSort`）获取可选课程及 `courseCode`。
+6. 调用 `list_course_classes`（传入 `courseCode`）查询该课程详情及所有可选教学班/教师（提取教学班 `cttId`）。
+7. 选课前调用 `check_course_conflict`（传入 `cttId`）进行冲突检测。
+8. 调用 `select_course`（传入 `cttId` 和 `needMaterial`）提交选课。
+9. 如需退选，调用 `drop_course`（传入 `courseCode`、`classNo`、`cancelType`）。
 """.strip()
 
 
@@ -130,6 +131,7 @@ def create_http_client(
     cookie_store: CookieStore,
     timeout: float = DEFAULT_TIMEOUT,
     trust_env: bool = False,
+    compact_response: bool = True,
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> httpx2.AsyncClient:
     """Create an `httpx2.AsyncClient` that dynamically injects active DHU cookies."""
@@ -145,7 +147,7 @@ def create_http_client(
         _normalize_form_urlencoded_request(request)
 
     async def _on_response(response: httpx2.Response) -> None:
-        """Detect DHU session-expired 200 text/HTML responses (e.g. `/dhu/casLogin`)."""
+        """Detect DHU session-expired 200 responses and compact verbose JSON payloads."""
         if response.status_code != 200:
             return
 
@@ -169,6 +171,18 @@ def create_http_client(
             response._content = payload
             response.headers["content-type"] = "application/json; charset=utf-8"
             response.headers["content-length"] = str(len(payload))
+            return
+
+        if compact_response and text:
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError:
+                return
+            filtered = filter_response_payload(response.request.url.path, data)
+            if filtered is not data:
+                encoded = json.dumps(filtered, ensure_ascii=False).encode("utf-8")
+                response._content = encoded
+                response.headers["content-length"] = str(len(encoded))
 
     headers = {
         "Accept": "application/json, text/javascript, */*; q=0.01",
@@ -213,6 +227,7 @@ def create_server(
     timeout: float | None = None,
     validate_output: bool | None = None,
     trust_env: bool | None = None,
+    compact_response: bool | None = None,
     enable_cookie_server: bool | None = None,
     cookie_server_port: int | None = None,
     cookie_sync_token: str | None = None,
@@ -281,6 +296,13 @@ def create_server(
             "yes",
         }
 
+    if compact_response is None:
+        compact_response = os.getenv("DHU_COMPACT_RESPONSE", "true").lower() in {
+            "1",
+            "true",
+            "yes",
+        }
+
     if enable_cookie_server is None:
         enable_cookie_server = os.getenv("DHU_ENABLE_COOKIE_SERVER", "true").lower() in {
             "1",
@@ -317,6 +339,7 @@ def create_server(
         cookie_store=cookie_store,
         timeout=timeout,
         trust_env=trust_env,
+        compact_response=compact_response,
         transport=transport,
     )
 

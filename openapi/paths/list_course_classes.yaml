@@ -4,8 +4,8 @@ post:
   summary: 查询课程详情及可选教学班/教师列表
   description: |
     根据课程代码（`courseCode`）查询该课程的基本详情（`curCourse`）及所有可选教学班、授课教师、
-    上课时间地点与选课人数信息（`aaData`）。响应中的 `cttId` 用于后续冲突检测与提交选课。
-  operationId: initACC
+    上课时间地点与选课人数信息（`aaData`）。响应中的 `cttId` 用于后续 `check_course_conflict` 与 `select_course`。
+  operationId: list_course_classes
   parameters:
     - $ref: '../components/parameters.yaml#/XRequestedWithHeader'
   requestBody:

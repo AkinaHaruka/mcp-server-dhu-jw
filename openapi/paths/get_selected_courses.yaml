@@ -1,9 +1,9 @@
 post:
   tags:
     - 选课查询
-  summary: 初始化已选课程与选课配置
-  description: 获取当前学生已选课程列表、已录取课程列表、当前学分统计以及教务系统选课全局控制配置与学期信息。
-  operationId: initSelCourses
+  summary: 获取已选/已录取课程与选课配置
+  description: 获取当前学生已选课程列表、已录取课程列表、当前学分统计以及当前选课学期编号（`sct.selectSemester.semesterNo`）和选课状态。
+  operationId: get_selected_courses
   parameters:
     - $ref: '../components/parameters.yaml#/XRequestedWithHeader'
   responses:

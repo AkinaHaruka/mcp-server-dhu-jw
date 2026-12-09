@@ -4,8 +4,8 @@ post:
   summary: 按小类查询选修/选择性必修类可选课程
   description: |
     根据课程小类名称（`smallSort`）查询该类别下的可选课程列表。
-    返回的 `courseCode` 可进一步用于调用 `POST /selectcourse/initACC` 查询具体教学班与教师。
-  operationId: initSCC
+    返回的 `courseCode` 可进一步用于调用 `list_course_classes` 查询具体教学班与教师。
+  operationId: list_category_courses
   parameters:
     - $ref: '../components/parameters.yaml#/XRequestedWithHeader'
   requestBody:

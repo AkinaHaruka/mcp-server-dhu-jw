@@ -30,14 +30,14 @@
 
 由 [openapi/openapi.yaml](openapi/openapi.yaml) 自动生成：
 
-1. `initStudInfo` — 获取当前登录学生基本信息与学号（`studBasis.basisNo`）
-2. `initSelCourses` — 查询已选/已录取课程、学分统计与选课配置
-3. `initTSCourses` — 查询培养方案课程（含 `courseCode`）、分类学分与修读成绩
-4. `initSCC` — 按课程小类（`smallSort`）查询选修/选择性必修类可选课程
-5. `initACC` — 按 `courseCode` 查询课程详情与可选教学班/教师（自动补全 DataTables 默认参数，返回 `cttId`）
-6. `scConflictCheck` — 按 `cttId` 进行选课冲突检测
-7. `scSubmit` — 按 `cttId`、`needMaterial` 提交选课
-8. `cancelSC` — 按 `courseCode`、`classNo`、`cancelType` 取消选课
+1. `get_student_info` — 获取当前登录学生姓名与学号（`studBasis.basisNo`）
+2. `get_selected_courses` — 查询已选/已录取课程、学分统计与选课配置
+3. `get_training_plan_courses` — 查询培养方案课程（含 `courseCode`）、分类学分与修读成绩
+4. `list_category_courses` — 按课程小类（`smallSort`）查询选修/选择性必修类可选课程
+5. `list_course_classes` — 按 `courseCode` 查询课程详情与可选教学班/教师（自动补全 DataTables 默认参数，返回 `cttId`）
+6. `check_course_conflict` — 按 `cttId` 进行选课冲突检测
+7. `select_course` — 按 `cttId`、`needMaterial` 提交选课
+8. `drop_course` — 按 `courseCode`、`classNo`、`cancelType` 退选课程
 
 ---
 
@@ -86,6 +86,7 @@ uv sync
 | `DHU_BASE_URL` | 否 | `https://jwgl.dhu.edu.cn/dhu` | 教务系统接口基础 URL |
 | `DHU_HTTP_TIMEOUT` | 否 | `30` | HTTP 请求超时时间（秒） |
 | `DHU_TRUST_ENV` | 否 | `false` | 是否继承系统代理（默认直连教务系统避免代理超时） |
+| `DHU_COMPACT_RESPONSE` | 否 | `true` | 是否按白名单精简响应字段并剔除空值以节省上下文（设为 `false` 返回原始全量字段） |
 | `MCP_TRANSPORT` | 否 | `stdio` | 传输方式：`stdio`、`http` / `streamable-http`、`sse` |
 
 ### 4. 项目结构
@@ -101,6 +102,7 @@ mcp-server-dhu-jw/
 ├── src/dhu_lesson_mcp/
 │   ├── cookie_bridge.py         # Cookie 存储、持久化缓存与本地接收服务（127.0.0.1:18765）
 │   ├── openapi_loader.py        # 多文件 OpenAPI $ref 自动解析与打包器
+│   ├── response_filter.py       # 按端点白名单精简响应字段（节省 LLM 上下文）
 │   └── server.py                # FastMCP 服务器入口（含 dhu://cookie/status 资源）
 ├── tests/
 │   └── test_server.py           # 单元测试（OpenAPI 解析、Cookie 同步桥、Resource、8 工具请求）

@@ -3,7 +3,7 @@ post:
     - 选课操作
   summary: 取消选课（退选）
   description: 退选当前已选的指定课程教学班。
-  operationId: cancelSC
+  operationId: drop_course
   parameters:
     - $ref: '../components/parameters.yaml#/XRequestedWithHeader'
   requestBody:

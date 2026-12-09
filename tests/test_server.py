@@ -16,14 +16,14 @@ from dhu_lesson_mcp.openapi_loader import load_openapi_spec
 from dhu_lesson_mcp.server import COOKIE_STATUS_RESOURCE_URI, create_server
 
 EXPECTED_TOOLS = {
-    "initStudInfo",
-    "initSelCourses",
-    "initTSCourses",
-    "initSCC",
-    "initACC",
-    "scConflictCheck",
-    "scSubmit",
-    "cancelSC",
+    "get_student_info",
+    "get_selected_courses",
+    "get_training_plan_courses",
+    "list_category_courses",
+    "list_course_classes",
+    "check_course_conflict",
+    "select_course",
+    "drop_course",
 }
 
 
@@ -133,7 +133,7 @@ def test_cookie_receiver_bridge_and_resource_lifecycle(
 
                 # Calling a tool before Cookie sync returns a clear error
                 with pytest.raises(Exception, match="Cookie|dhu://cookie/status"):
-                    await client.call_tool("initSelCourses", {})
+                    await client.call_tool("get_selected_courses", {})
 
                 # Web origins are blocked by CSRF origin guard
                 with httpx2.Client(trust_env=False) as http:
@@ -175,7 +175,7 @@ def test_cookie_receiver_bridge_and_resource_lifecycle(
                 assert cache_file.is_file()
 
                 # Tool call now succeeds with the dynamically synced cookies
-                res = await client.call_tool("initSelCourses", {})
+                res = await client.call_tool("get_selected_courses", {})
                 assert res.structured_content == {"success": True}
                 assert len(seen_cookies) == 1
                 assert "JSESSIONID=secret-session-42" in seen_cookies[0]
@@ -224,44 +224,44 @@ def test_mcp_tools_registration_and_requests() -> None:
             tool_names = {tool.name for tool in tools}
             assert tool_names == EXPECTED_TOOLS
 
-            # 0. initStudInfo: get student ID and basic profile
-            res0 = await client.call_tool("initStudInfo", {})
+            # 0. get_student_info: get student ID and basic profile
+            res0 = await client.call_tool("get_student_info", {})
             assert res0.structured_content == {"success": True}
 
-            # 1. initSelCourses: Cookie + X-Requested-With header
-            res1 = await client.call_tool("initSelCourses", {})
+            # 1. get_selected_courses: Cookie + X-Requested-With header
+            res1 = await client.call_tool("get_selected_courses", {})
             assert res1.structured_content == {"success": True}
 
-            # 2. initTSCourses: studNo + scSemester + type
+            # 2. get_training_plan_courses: studNo + scSemester + type
             res2 = await client.call_tool(
-                "initTSCourses",
+                "get_training_plan_courses",
                 {"studNo": "250000001", "scSemester": "20262027s", "type": "selectCourse"},
             )
             assert res2.structured_content == {"success": True}
 
-            # 3. initSCC: smallSort (UTF-8 URL-encoded)
+            # 3. list_category_courses: smallSort (UTF-8 URL-encoded)
             res3 = await client.call_tool(
-                "initSCC", {"smallSort": "思想政治理论课选修类"}
+                "list_category_courses", {"smallSort": "思想政治理论课选修类"}
             )
             assert res3.structured_content == {"success": True}
 
-            # 4. initACC: auto-fills DataTables defaults and passes courseCode
-            res4 = await client.call_tool("initACC", {"courseCode": "016033"})
+            # 4. list_course_classes: auto-fills DataTables defaults and passes courseCode
+            res4 = await client.call_tool("list_course_classes", {"courseCode": "016033"})
             assert res4.structured_content == {"success": True}
 
-            # 5. scConflictCheck: cttId
-            res5 = await client.call_tool("scConflictCheck", {"cttId": 292318})
+            # 5. check_course_conflict: cttId
+            res5 = await client.call_tool("check_course_conflict", {"cttId": 292318})
             assert res5.structured_content == {"success": True}
 
-            # 6. scSubmit: boolean serialized as lowercase `false`
+            # 6. select_course: boolean serialized as lowercase `false`
             res6 = await client.call_tool(
-                "scSubmit", {"cttId": 292318, "needMaterial": False}
+                "select_course", {"cttId": 292318, "needMaterial": False}
             )
             assert res6.structured_content == {"success": True}
 
-            # 7. cancelSC: form fields encoded cleanly
+            # 7. drop_course: form fields encoded cleanly
             res7 = await client.call_tool(
-                "cancelSC", {"courseCode": "016033", "classNo": 7, "cancelType": 2}
+                "drop_course", {"courseCode": "016033", "classNo": 7, "cancelType": 2}
             )
             assert res7.structured_content == {"success": True}
 
@@ -346,7 +346,7 @@ def test_cas_login_response_surfaces_clear_auth_error_and_marks_expired() -> Non
     async def exercise() -> None:
         async with Client(mcp) as client:
             with pytest.raises(Exception, match="401.*Cookie|401.*JSESSION"):
-                await client.call_tool("initSelCourses", {})
+                await client.call_tool("get_selected_courses", {})
 
             status = _read_resource_json(
                 await client.read_resource(COOKIE_STATUS_RESOURCE_URI)
@@ -355,3 +355,136 @@ def test_cas_login_response_surfaces_clear_auth_error_and_marks_expired() -> Non
             assert status["status"] == "expired"
 
     asyncio.run(exercise())
+
+
+def test_response_compaction_strips_noise_and_preserves_key_fields() -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        path = request.url.path
+        if path.endswith("/studentui/initstudinfo"):
+            return httpx2.Response(
+                200,
+                json={
+                    "success": True,
+                    "studBasis": {
+                        "basisNo": "250000001",
+                        "basisName": "张三",
+                        "basisClass": "电信类2609",
+                        "basisPhoto": "/student/enrollPhoto/2025a/250000001.jpg",
+                        "warnFlag": "PASS",
+                        "warnLvl": "无",
+                        "regStatus": "已注册",
+                        "regFlag": "PASS",
+                        "basisLoginTime": "2026/12/09 17:18",
+                    },
+                },
+            )
+        if path.endswith("/selectcourse/initACC"):
+            return httpx2.Response(
+                200,
+                json={
+                    "success": True,
+                    "curCourse": {
+                        "kcbh": "016033",
+                        "courseId": 32410,
+                        "kcmc": "高等数学（3）（强化）",
+                        "xf": 3.0,
+                        "sfjrjd": "是",
+                        "sfjxf": "是",
+                        "jxdg_url": "/data/dhu_jw/very/long/path.docx",
+                        "jxrl_url": "/data/dhu_jw/very/long/path2.docx",
+                        "cjsj": "2025-04-25 11:30:41",
+                    },
+                    "aaData": [
+                        {
+                            "cttId": 292312,
+                            "classNo": 1,
+                            "crCode": "016033",
+                            "crName": "高等数学（3）（强化）",
+                            "techName": "高剑明",
+                            "techNo": "10142503",
+                            "technicalTitle": "副教授",
+                            "sex": "男",
+                            "office": "2号楼447",
+                            "email": "test@dhu.edu.cn",
+                            "phone": "123456",
+                            "homepage": "https://example.com",
+                            "extend1": "",
+                            "extend2": "很长的教师寄语",
+                            "priorMajors": "松江校区",
+                            "onlyPrior": 0,
+                            "inPriorScope": 0,
+                            "maxCnt": 140,
+                            "applyCnt": 154,
+                            "enrollCnt": 0,
+                            "classTime1": "周一.1.2节",
+                            "classTime4": None,
+                            "roomcode1": "松1229",
+                            "roomcode4": "",
+                            "useWeek1": "1-8周",
+                            "useWeek4": "",
+                        }
+                    ],
+                },
+            )
+        return httpx2.Response(200, json={"success": False, "msg": "课程时间冲突"})
+
+    # Default compact_response=True
+    mcp = create_server(
+        jsession="test-token",
+        enable_cookie_server=False,
+        cache_path=None,
+        transport=httpx2.MockTransport(handler),
+    )
+
+    async def exercise_compact() -> None:
+        async with Client(mcp) as client:
+            stud = (await client.call_tool("get_student_info", {})).structured_content
+            assert stud == {
+                "success": True,
+                "studBasis": {"basisNo": "250000001", "basisName": "张三"},
+            }
+
+            acc = (
+                await client.call_tool("list_course_classes", {"courseCode": "016033"})
+            ).structured_content
+            assert acc["curCourse"] == {
+                "kcbh": "016033",
+                "kcmc": "高等数学（3）（强化）",
+                "xf": 3.0,
+                "sfjrjd": "是",
+                "sfjxf": "是",
+            }
+            cls = acc["aaData"][0]
+            assert cls["cttId"] == 292312
+            assert cls["techName"] == "高剑明"
+            assert cls["classTime1"] == "周一.1.2节"
+            assert "office" not in cls
+            assert "email" not in cls
+            assert "extend2" not in cls
+            assert "classTime4" not in cls
+            assert "roomcode4" not in cls
+            assert "useWeek4" not in cls
+
+            # Error responses with success=False are kept intact
+            err = (
+                await client.call_tool("check_course_conflict", {"cttId": 292312})
+            ).structured_content
+            assert err == {"success": False, "msg": "课程时间冲突"}
+
+    asyncio.run(exercise_compact())
+
+    # Escape hatch: compact_response=False keeps raw fields
+    mcp_raw = create_server(
+        jsession="test-token",
+        enable_cookie_server=False,
+        compact_response=False,
+        cache_path=None,
+        transport=httpx2.MockTransport(handler),
+    )
+
+    async def exercise_raw() -> None:
+        async with Client(mcp_raw) as client:
+            stud = (await client.call_tool("get_student_info", {})).structured_content
+            assert "basisPhoto" in stud["studBasis"]
+
+    asyncio.run(exercise_raw())

@@ -3,7 +3,7 @@ post:
     - 选课操作
   summary: 选课冲突检测
   description: 在正式提交选课前，检测指定教学班（`cttId`）与当前已选课程是否存在时间或选课规则冲突。
-  operationId: scConflictCheck
+  operationId: check_course_conflict
   parameters:
     - $ref: '../components/parameters.yaml#/XRequestedWithHeader'
   requestBody:

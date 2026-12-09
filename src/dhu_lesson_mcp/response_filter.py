@@ -57,7 +57,6 @@ SELECTED_COURSE_KEYS = (
     "optimal",
     "teachName",
     "isEnroll",
-    "allowSC",
     "classTime1",
     "classTime2",
     "classTime3",
@@ -77,10 +76,7 @@ CUR_COURSE_KEYS = ("kcbh", "kcmc", "xf", "sfjrjd", "sfjxf")
 AVAILABLE_CLASS_KEYS = (
     "cttId",
     "classNo",
-    "crCode",
-    "crName",
     "techName",
-    "technicalTitle",
     "priorMajors",
     "onlyPrior",
     "inPriorScope",
@@ -122,8 +118,6 @@ SELECTABLE_CATEGORY_COURSE_KEYS = (
     "courseCode",
     "courseName",
     "credit",
-    "bigSort",
-    "score",
 )
 
 
@@ -185,10 +179,16 @@ def _filter_init_ts_courses(data: dict[str, Any]) -> dict[str, Any]:
             "tsCredits",
             "tsCourseMapWidthCategory",
             "courseCategory",
-            "crScores",
         ):
             if direct_key in ts:
                 compact_ts[direct_key] = ts[direct_key]
+
+        if isinstance(ts.get("crScores"), dict):
+            compact_ts["crScores"] = {
+                code: [entry[0] for entry in entries if isinstance(entry, list) and entry]
+                for code, entries in ts["crScores"].items()
+                if isinstance(entries, list)
+            }
 
         if isinstance(ts.get("tsCategoryCourseMap"), dict):
             compact_ts["tsCategoryCourseMap"] = {

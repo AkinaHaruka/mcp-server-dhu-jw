@@ -363,7 +363,7 @@ def create_server(
     )
     def cookie_status() -> str:
         return json.dumps(
-            cookie_store.status(receiver_url=receiver_url),
+            cookie_store.status(),
             ensure_ascii=False,
             indent=2,
         )

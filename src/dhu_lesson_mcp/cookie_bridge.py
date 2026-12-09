@@ -211,7 +211,7 @@ class CookieStore:
                         "未检测到 newjwgl 节点 Cookie，如偶发认证失败建议从浏览器重新同步完整 Cookie）。"
                     )
 
-            return {
+            result: dict[str, Any] = {
                 "ready": ready,
                 "status": state,
                 "source": self._source,
@@ -219,9 +219,11 @@ class CookieStore:
                 "has_node_cookie": has_node_cookie,
                 "cookie_names": cookie_names,
                 "updated_at": self._updated_at,
-                "receiver_url": receiver_url,
                 "message": message,
             }
+            if receiver_url is not None:
+                result["receiver_url"] = receiver_url
+            return result
 
 
 def _is_allowed_origin(origin: str | None) -> bool:

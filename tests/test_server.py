@@ -172,6 +172,7 @@ def test_cookie_receiver_bridge_and_resource_lifecycle(
                 assert ready_state["has_jsessionid"] is True
                 assert ready_state["has_node_cookie"] is True
                 assert ready_state["cookie_names"] == ["JSESSIONID", "newjwgl"]
+                assert "receiver_url" not in ready_state
                 assert cache_file.is_file()
 
                 # Tool call now succeeds with the dynamically synced cookies
@@ -426,6 +427,19 @@ def test_response_compaction_strips_noise_and_preserves_key_fields() -> None:
                     ],
                 },
             )
+        if path.endswith("/selectcourse/initTSCourses"):
+            return httpx2.Response(
+                200,
+                json={
+                    "success": True,
+                    "tsCourses": {
+                        "crScores": {
+                            "016021": [["20262027a", 84.0, 2.5, 0]],
+                            "016033": [["20262027s", None, 3.0, 0]],
+                        }
+                    },
+                },
+            )
         return httpx2.Response(200, json={"success": False, "msg": "课程时间冲突"})
 
     # Default compact_response=True
@@ -458,12 +472,26 @@ def test_response_compaction_strips_noise_and_preserves_key_fields() -> None:
             assert cls["cttId"] == 292312
             assert cls["techName"] == "高剑明"
             assert cls["classTime1"] == "周一.1.2节"
+            assert "crCode" not in cls
+            assert "crName" not in cls
+            assert "technicalTitle" not in cls
             assert "office" not in cls
             assert "email" not in cls
             assert "extend2" not in cls
             assert "classTime4" not in cls
             assert "roomcode4" not in cls
             assert "useWeek4" not in cls
+
+            ts = (
+                await client.call_tool(
+                    "get_training_plan_courses",
+                    {"studNo": "250000001", "scSemester": "20262027s", "type": "selectCourse"},
+                )
+            ).structured_content
+            assert ts["tsCourses"]["crScores"] == {
+                "016021": ["20262027a"],
+                "016033": ["20262027s"],
+            }
 
             # Error responses with success=False are kept intact
             err = (

@@ -1,0 +1,53 @@
+InitStudInfoResponse:
+  type: object
+  required:
+    - studBasis
+    - success
+  properties:
+    studBasis:
+      $ref: '#/StudentBasisInfo'
+    success:
+      type: boolean
+      example: true
+
+StudentBasisInfo:
+  type: object
+  description: 当前登录学生的基本信息
+  properties:
+    basisNo:
+      type: string
+      description: 学生学号（可用于调用 `initTSCourses` 的 `studNo` 参数）
+      example: '250000001'
+    basisName:
+      type: string
+      description: 学生姓名
+      example: 张三
+    basisClass:
+      type: string
+      description: 所属行政班级
+      example: 电信类2609
+    basisPhoto:
+      type: string
+      nullable: true
+      description: 学生照片相对路径
+      example: /student/enrollPhoto/2025a/250000001.jpg
+    basisLoginTime:
+      type: string
+      description: 登录时间（`YYYY/MM/DD HH:mm`）
+      example: '2026/12/09 17:18'
+    regStatus:
+      type: string
+      description: 学籍注册状态描述（如 `已注册`）
+      example: 已注册
+    regFlag:
+      type: string
+      description: 注册状态标记（如 `PASS`）
+      example: PASS
+    warnFlag:
+      type: string
+      description: 学业预警状态标记（如 `PASS`）
+      example: PASS
+    warnLvl:
+      type: string
+      description: 学业预警等级（如 `无`）
+      example: 无

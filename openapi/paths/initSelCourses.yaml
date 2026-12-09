@@ -1,0 +1,15 @@
+post:
+  tags:
+    - 选课查询
+  summary: 初始化已选课程与选课配置
+  description: 获取当前学生已选课程列表、已录取课程列表、当前学分统计以及教务系统选课全局控制配置与学期信息。
+  operationId: initSelCourses
+  parameters:
+    - $ref: '../components/parameters.yaml#/XRequestedWithHeader'
+  responses:
+    '200':
+      description: 成功返回已选课程、已录取课程及选课配置
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/selected-courses.yaml#/InitSelCoursesResponse'

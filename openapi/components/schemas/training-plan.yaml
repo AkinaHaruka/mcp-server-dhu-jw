@@ -1,0 +1,225 @@
+InitTSCoursesRequest:
+  type: object
+  required:
+    - studNo
+    - scSemester
+    - type
+  properties:
+    studNo:
+      type: string
+      description: 学生学号
+      example: '250000001'
+    scSemester:
+      type: string
+      description: 选课学期编号（可来自 `initSelCourses` 的 `sct.selectSemester.semesterNo`）
+      example: 20262027s
+    type:
+      type: string
+      description: 查询类型标识
+      default: selectCourse
+      example: selectCourse
+
+InitTSCoursesResponse:
+  type: object
+  required:
+    - tsCourses
+    - success
+  properties:
+    otherScore:
+      type: array
+      description: 其他成绩记录列表
+      items: {}
+    tsCourses:
+      $ref: '#/TSCoursesData'
+    socialTestScore:
+      type: array
+      description: 社会考试成绩记录列表
+      items: {}
+    creditReplacedSet:
+      type: array
+      description: 学分替代集合
+      items: {}
+    success:
+      type: boolean
+      example: true
+    showDesc:
+      type: integer
+      description: 是否展示说明标识
+      example: 0
+    isArtMajor:
+      type: boolean
+      description: 是否为艺术类专业
+      example: false
+
+TSCoursesData:
+  type: object
+  description: 培养方案课程、分类学分及修读情况汇总
+  properties:
+    tsCategoryCourseMap:
+      type: object
+      description: 按课程小类名称映射的已修/关联课程与学分统计
+      additionalProperties:
+        $ref: '#/TSCategoryCourseGroup'
+    crScores:
+      type: object
+      description: |
+        按 `courseCode` 映射的修读及成绩记录列表。
+        每个子数组为 4 元组：`[semesterNo(string), score(number|null), credit(number), flag(integer)]`。
+      additionalProperties:
+        type: array
+        items:
+          type: array
+          minItems: 4
+          maxItems: 4
+          description: '[学期编号, 成绩(未出分时为null), 学分, 状态标记]'
+          items:
+            oneOf:
+              - type: string
+              - type: number
+                nullable: true
+    scgMap:
+      type: object
+      description: 课程组映射
+      additionalProperties: true
+    bigSortKinds:
+      type: array
+      description: 课程大类名称顺序列表
+      items:
+        type: string
+      example:
+        - 通识教育-必修课
+        - 通识教育-选修课
+        - 学科基础-必修课
+        - 学科基础-选修课
+        - 综合实践-必修课
+        - 实践教学-必修课
+    tsCredits:
+      type: object
+      description: 各课程大类及细分类别的要求学分映射
+      additionalProperties:
+        type: number
+        format: double
+    tsCourseMapNoCagegory:
+      type: object
+      description: |
+        按课程大类映射的培养方案课程列表（不细分小类）。
+        注意：原接口字段拼写为 `tsCourseMapNoCagegory`。
+      additionalProperties:
+        type: array
+        items:
+          $ref: '#/PlanCourseItem'
+    tsCourseMapWidthCategory:
+      type: object
+      description: |
+        按课程大类归类的课程小类名称列表（其中的小类名称可作为 `initSCC` 的 `smallSort` 参数）。
+        注意：原接口字段拼写为 `tsCourseMapWidthCategory`。
+      additionalProperties:
+        type: array
+        items:
+          type: string
+    categorySCGMap:
+      type: object
+      description: 按课程小类名称映射的已修/已选类别课程列表
+      additionalProperties:
+        type: array
+        items:
+          $ref: '#/CategorySCGCourseItem'
+    courseCategory:
+      type: array
+      description: 全量课程小类名称列表（可作为 `initSCC` 的 `smallSort` 参数）
+      items:
+        type: string
+
+TSCategoryCourseGroup:
+  type: object
+  description: 单个课程小类的修读学分与范围信息
+  properties:
+    courses:
+      type: array
+      description: 该类别下课程列表
+      items: {}
+    scores:
+      type: number
+      format: double
+      description: 已修学分
+      example: 0.0
+    scope:
+      type: string
+      description: 所属课程大类范围
+      example: 通识教育-必修课
+
+PlanCourseItem:
+  type: object
+  description: 培养方案中的单门课程条目
+  properties:
+    courseCode:
+      type: string
+      description: 课程代码（用于调用 `initACC` 查询可选教师/班次）
+      example: '016033'
+    courseName:
+      type: string
+      description: 课程名称
+      example: 高等数学（3）（强化）
+    credit:
+      type: number
+      format: double
+      description: 学分
+      example: 3.0
+    smallSort:
+      type: string
+      description: 课程小类（如 `自然科学`、`政治法律`、`无`）
+      example: 自然科学
+    joinScorePoint:
+      type: string
+      description: 是否计入绩点（`是` / `否`）
+      example: 是
+    joinCredit:
+      type: string
+      description: 是否计入学分（`是` / `否`）
+      example: 是
+    yearTerm:
+      type: string
+      description: 建议修读学年学期（如 `1A`、`1B`、`2A`，可为空字符串）
+      example: 1B
+    courseDirection:
+      type: string
+      description: 所属专业方向
+      example: ''
+    categoryDesc:
+      type: string
+      description: 类别说明
+      example: ''
+
+CategorySCGCourseItem:
+  type: object
+  description: 课程小类下的已修/已选课程条目
+  properties:
+    courseCode:
+      type: string
+      description: 课程代码
+      example: '030751'
+    courseName:
+      type: string
+      description: 课程名称
+      example: 射艺课
+    credit:
+      type: number
+      format: double
+      description: 学分
+      example: 1.0
+    joinScorePoint:
+      type: string
+      description: 是否计入绩点（`是` / `否`）
+      example: 否
+    joinCredit:
+      type: string
+      description: 是否计入学分（`是` / `否`）
+      example: 是
+    yearTerm:
+      type: string
+      description: 修读学期编号
+      example: 20262027a
+    categoryDesc:
+      type: string
+      description: 类别说明
+      example: ''

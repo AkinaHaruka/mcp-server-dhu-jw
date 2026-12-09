@@ -1,0 +1,21 @@
+post:
+  tags:
+    - 选课操作
+  summary: 取消选课（退选）
+  description: 退选当前已选的指定课程教学班。
+  operationId: cancelSC
+  parameters:
+    - $ref: '../components/parameters.yaml#/XRequestedWithHeader'
+  requestBody:
+    required: true
+    content:
+      application/x-www-form-urlencoded:
+        schema:
+          $ref: '../components/schemas/actions.yaml#/CancelSCRequest'
+  responses:
+    '200':
+      description: 返回取消选课结果
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/common.yaml#/OperationResponse'

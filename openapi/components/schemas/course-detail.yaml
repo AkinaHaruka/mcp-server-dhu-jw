@@ -1,0 +1,161 @@
+CourseDetail:
+  type: object
+  description: 课程详细信息（`curCourse`）
+  properties:
+    courseId:
+      type: integer
+      description: 课程主键 ID
+      example: 32410
+    kcbh:
+      type: string
+      description: 课程编号（对应 `courseCode`）
+      example: '016033'
+    kcmc:
+      type: string
+      description: 课程中文名称
+      example: 高等数学（3）（强化）
+    kcmc_en:
+      type: string
+      nullable: true
+      description: 课程英文名称
+      example: Advanced Mathematics (3)（Intensive  Course）
+    orgnizationId:
+      type: integer
+      nullable: true
+      description: 开课学院/机构 ID（注意：原接口字段拼写为 `orgnizationId`）
+      example: 1
+    yxzydm:
+      type: string
+      nullable: true
+      description: 院系专业代码
+      example: null
+    yxmc:
+      type: string
+      nullable: true
+      description: 院系名称
+      example: null
+    xf:
+      type: number
+      format: double
+      description: 学分
+      example: 3.0
+    sfjrjd:
+      type: string
+      nullable: true
+      description: 是否计入绩点
+      example: 是
+    sfjxf:
+      type: string
+      nullable: true
+      description: 是否计学分
+      example: 是
+    sfpj:
+      type: string
+      nullable: true
+      description: 是否参与评教
+      example: 是
+    sslb:
+      type: string
+      nullable: true
+      description: 所属类别代码
+      example: null
+    sslbmc:
+      type: string
+      nullable: true
+      description: 所属类别名称
+      example: null
+    sslbNew:
+      type: string
+      nullable: true
+      description: 新所属类别代码
+      example: null
+    sslbNewMc:
+      type: string
+      nullable: true
+      description: 新所属类别名称
+      example: null
+    lbsm:
+      type: string
+      nullable: true
+      description: 类别说明
+      example: null
+    kcjj:
+      type: string
+      nullable: true
+      description: 课程简介
+      example: null
+    jxdg_fileName:
+      type: string
+      nullable: true
+      description: 教学大纲文件名
+      example: 016033dg+2526.docx
+    jxdg_url:
+      type: string
+      nullable: true
+      description: 教学大纲服务器存储路径
+      example: /data/dhu_jw/sftp/upload/course/01/016033_d188c67f-22fb-4443-b74f-c9834cd6ae77.docx
+    jxdg_fileName_raw:
+      type: string
+      nullable: true
+      description: 教学大纲原始文件名
+      example: null
+    jxdg_url_raw:
+      type: string
+      nullable: true
+      description: 教学大纲原始路径
+      example: null
+    jxrl_fileName:
+      type: string
+      nullable: true
+      description: 教学日历文件名
+      example: 016033rl+2526.docx
+    jxrl_url:
+      type: string
+      nullable: true
+      description: 教学日历服务器存储路径
+      example: /data/dhu_jw/sftp/upload/course/01/016033_49a388f2-6cce-4f1b-b8e2-00889b723424.docx
+    jxrl_fileName_raw:
+      type: string
+      nullable: true
+      description: 教学日历原始文件名
+      example: null
+    jxrl_url_raw:
+      type: string
+      nullable: true
+      description: 教学日历原始路径
+      example: null
+    jxgs_fileName:
+      type: string
+      nullable: true
+      description: 教学概述文件名
+      example: null
+    jxgs_url:
+      type: string
+      nullable: true
+      description: 教学概述路径
+      example: null
+    yjskcdm:
+      type: string
+      nullable: true
+      description: 研究生课程代码
+      example: null
+    sfxj:
+      type: integer
+      nullable: true
+      description: 是否新建标识
+      example: 1
+    sfsx:
+      type: integer
+      nullable: true
+      description: 是否实训/双选标识
+      example: 0
+    cjsj:
+      type: string
+      nullable: true
+      description: 创建时间（`YYYY-MM-DD HH:mm:ss`）
+      example: '2025-04-25 11:30:41'
+    cjxq:
+      type: integer
+      nullable: true
+      description: 创建学期 ID
+      example: 83

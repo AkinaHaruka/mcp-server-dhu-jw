@@ -1,0 +1,9 @@
+XRequestedWithHeader:
+  name: X-Requested-With
+  in: header
+  required: false
+  description: 标识 AJAX 请求，教务系统前端页面调用时均携带此头。
+  schema:
+    type: string
+    default: XMLHttpRequest
+    example: XMLHttpRequest

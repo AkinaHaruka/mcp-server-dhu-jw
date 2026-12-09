@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info:
+  title: 东华大学教务系统选课 API
+  version: 1.0.0
+  description: |
+    东华大学本科生教务管理系统（`jwgl.dhu.edu.cn`）选课相关接口的 OpenAPI 3.0 规范文档。
+
+    ## 鉴权说明
+    - 所有接口均使用浏览器的登录会话 **Cookie** 进行鉴权（`credentials: include`）。
+    - 前端请求统一附带 `X-Requested-With: XMLHttpRequest` 请求头。
+
+    ## 典型选课调用链路
+    1. `POST /studentui/initstudinfo`：获取当前登录学生基本信息与学号（`studBasis.basisNo`）。
+    2. `POST /selectcourse/initSelCourses`：获取已选/已录取课程、学分统计及当前选课学期编号（`sct.selectSemester.semesterNo`）。
+    3. `POST /selectcourse/initTSCourses`：使用学号与学期编号获取培养方案内各课程（提取 `courseCode`）与通识/选修分类（`tsCourses.courseCategory`、`tsCourses.tsCourseMapWidthCategory`）。
+    4. `POST /selectcourse/initSCC`：（可选）针对选修/选择性必修类，按 `smallSort` 查询该类别下可选的 `courseCode`。
+    5. `POST /selectcourse/initACC`：按 `courseCode` 查询课程详情及所有可选教学班/教师（提取教学班 `cttId`）。
+    6. `POST /selectcourse/scConflictCheck`：使用 `cttId` 进行选课冲突检测。
+    7. `POST /selectcourse/scSubmit`：使用 `cttId` 与 `needMaterial` 提交选课。
+    8. `POST /selectcourse/cancelSC`：使用 `courseCode`、`classNo`、`cancelType` 取消已选课程。
+
+    ## 字段说明
+    文档严格保留了教务系统后端接口的原始字段拼写（如 `catetory`、`tsCourseMapNoCagegory`、`tsCourseMapWidthCategory`、`orgnizationId`、`teachCanlendar`）。
+
+servers:
+  - url: https://jwgl.dhu.edu.cn/dhu
+    description: 东华大学教务管理系统（生产环境）
+
+tags:
+  - name: 学生信息
+    description: 查询当前登录学生的基本信息与学号
+  - name: 选课查询
+    description: 查询已选/已录取课程、培养方案、分类可选课程及教学班信息
+  - name: 选课操作
+    description: 选课冲突检测、提交选课与取消选课
+
+security:
+  - cookieAuth: []
+
+paths:
+  /studentui/initstudinfo:
+    $ref: './paths/initStudInfo.yaml'
+  /selectcourse/initSelCourses:
+    $ref: './paths/initSelCourses.yaml'
+  /selectcourse/initTSCourses:
+    $ref: './paths/initTSCourses.yaml'
+  /selectcourse/initSCC:
+    $ref: './paths/initSCC.yaml'
+  /selectcourse/initACC:
+    $ref: './paths/initACC.yaml'
+  /selectcourse/scConflictCheck:
+    $ref: './paths/scConflictCheck.yaml'
+  /selectcourse/scSubmit:
+    $ref: './paths/scSubmit.yaml'
+  /selectcourse/cancelSC:
+    $ref: './paths/cancelSC.yaml'
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+      description: |
+        东华大学教务系统登录态会话 Cookie（浏览器请求携带 `credentials: include`）。
+        实际会话 Cookie 键名以系统登录下发为准（通常为 `JSESSIONID` 等）。

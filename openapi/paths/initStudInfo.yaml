@@ -1,0 +1,15 @@
+post:
+  tags:
+    - 学生信息
+  summary: 获取当前登录学生基本信息与学号
+  description: 获取当前登录学生的学号（`studBasis.basisNo`）、姓名、班级、注册状态与学业预警信息。返回的学号可用于后续调用 `POST /selectcourse/initTSCourses`。
+  operationId: initStudInfo
+  parameters:
+    - $ref: '../components/parameters.yaml#/XRequestedWithHeader'
+  responses:
+    '200':
+      description: 成功返回当前登录学生基本信息
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/student-info.yaml#/InitStudInfoResponse'

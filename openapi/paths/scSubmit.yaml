@@ -1,0 +1,21 @@
+post:
+  tags:
+    - 选课操作
+  summary: 提交选课
+  description: 提交指定教学班的选课申请。建议调用前先通过 `POST /selectcourse/scConflictCheck` 进行冲突检测。
+  operationId: scSubmit
+  parameters:
+    - $ref: '../components/parameters.yaml#/XRequestedWithHeader'
+  requestBody:
+    required: true
+    content:
+      application/x-www-form-urlencoded:
+        schema:
+          $ref: '../components/schemas/actions.yaml#/SCSubmitRequest'
+  responses:
+    '200':
+      description: 返回选课提交结果
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/common.yaml#/OperationResponse'

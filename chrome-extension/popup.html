@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DHU Lesson MCP Cookie Sync</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <h1>DHU Lesson MCP</h1>
+        <span id="mcp-pill" class="pill pill-muted">检测中...</span>
+      </header>
+
+      <section class="card">
+        <div class="row">
+          <span class="label">浏览器 Cookie</span>
+          <span id="browser-cookie-status" class="value">-</span>
+        </div>
+        <div class="row">
+          <span class="label">MCP 端状态</span>
+          <span id="remote-cookie-status" class="value">-</span>
+        </div>
+        <div class="row">
+          <span class="label">上次同步</span>
+          <span id="last-sync-time" class="value">-</span>
+        </div>
+        <p id="status-message" class="hint">正在读取状态...</p>
+      </section>
+
+      <section class="card">
+        <label class="field">
+          <span>本地 MCP 接收地址</span>
+          <input id="server-url" type="text" placeholder="http://127.0.0.1:18765" />
+        </label>
+        <label class="field">
+          <span>同步 Token（可选，与 DHU_COOKIE_SYNC_TOKEN 一致）</span>
+          <input id="sync-token" type="password" placeholder="默认留空" />
+        </label>
+        <label class="checkbox-field">
+          <input id="auto-sync" type="checkbox" checked />
+          <span>教务系统 Cookie 变化时自动同步</span>
+        </label>
+      </section>
+
+      <section class="actions">
+        <button id="btn-sync" class="btn btn-primary">立即同步 Cookie</button>
+        <div class="actions-secondary">
+          <button id="btn-open-dhu" class="btn btn-ghost">打开教务系统</button>
+          <button id="btn-clear" class="btn btn-danger">清空 MCP 会话</button>
+        </div>
+      </section>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,23 @@
+post:
+  tags:
+    - 选课查询
+  summary: 查询课程详情及可选教学班/教师列表
+  description: |
+    根据课程代码（`courseCode`）查询该课程的基本详情（`curCourse`）及所有可选教学班、授课教师、
+    上课时间地点与选课人数信息（`aaData`）。响应中的 `cttId` 用于后续冲突检测与提交选课。
+  operationId: initACC
+  parameters:
+    - $ref: '../components/parameters.yaml#/XRequestedWithHeader'
+  requestBody:
+    required: true
+    content:
+      application/x-www-form-urlencoded:
+        schema:
+          $ref: '../components/schemas/course-classes.yaml#/InitACCRequest'
+  responses:
+    '200':
+      description: 成功返回课程详情与可选教学班列表
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/course-classes.yaml#/InitACCResponse'

@@ -1,0 +1,23 @@
+post:
+  tags:
+    - 选课查询
+  summary: 获取培养方案课程与修读情况
+  description: |
+    根据学号与选课学期，获取培养方案内各课程类别的学分要求、具体课程清单（含后续查班选课所需的 `courseCode`）、
+    按类别划分的通识/选修课程结构以及历史修读成绩记录。
+  operationId: initTSCourses
+  parameters:
+    - $ref: '../components/parameters.yaml#/XRequestedWithHeader'
+  requestBody:
+    required: true
+    content:
+      application/x-www-form-urlencoded:
+        schema:
+          $ref: '../components/schemas/training-plan.yaml#/InitTSCoursesRequest'
+  responses:
+    '200':
+      description: 成功返回培养方案课程与修读情况
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/training-plan.yaml#/InitTSCoursesResponse'

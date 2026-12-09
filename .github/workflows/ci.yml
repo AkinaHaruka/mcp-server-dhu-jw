@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Validate OpenAPI, Extension & MCP Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.12
+        run: uv python install 3.12
+
+      - name: Sync dependencies (locked)
+        run: uv sync --locked
+
+      - name: Validate OpenAPI multi-file specification
+        run: |
+          uv run python -c "
+          from dhu_lesson_mcp.openapi_loader import load_openapi_spec
+          spec = load_openapi_spec()
+          assert spec['openapi'] == '3.0.3'
+          assert len(spec['paths']) >= 8
+          print(f'OpenAPI OK: {len(spec[\"paths\"])} paths, {len(spec[\"components\"][\"schemas\"])} schemas')
+          "
+
+      - name: Validate Chrome extension manifest & JS syntax
+        run: |
+          uv run python -c "
+          import json
+          from pathlib import Path
+          ext = Path('chrome-extension')
+          manifest = json.loads((ext / 'manifest.json').read_text(encoding='utf-8'))
+          assert manifest['manifest_version'] == 3
+          for rel in [manifest['background']['service_worker'], manifest['action']['default_popup']]:
+              assert (ext / rel).is_file(), f'Missing extension file: {rel}'
+          print('Chrome extension manifest OK:', manifest['name'], manifest['version'])
+          "
+          node --check chrome-extension/background.js
+          node --check chrome-extension/popup.js
+
+      - name: Run pytest suite
+        run: uv run pytest -v

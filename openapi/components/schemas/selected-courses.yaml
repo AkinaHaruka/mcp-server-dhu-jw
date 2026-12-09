@@ -1,0 +1,238 @@
+InitSelCoursesResponse:
+  type: object
+  required:
+    - selectedCourses
+    - enrollCourses
+    - credits
+    - sct
+    - success
+  properties:
+    selectedCourses:
+      type: array
+      description: 已选课程列表
+      items:
+        $ref: '#/SelectedCourse'
+    enrollCourses:
+      type: array
+      description: 已录取课程列表（数据结构与 `selectedCourses` 元素完全一致）
+      items:
+        $ref: '#/SelectedCourse'
+    credits:
+      type: array
+      description: 当前学分统计数组（如已录取学分与已选学分）
+      items:
+        type: number
+        format: double
+      example:
+        - 0.0
+        - 32.5
+    sct:
+      $ref: '#/SelectCourseConfig'
+    success:
+      type: boolean
+      example: true
+
+SelectedCourse:
+  type: object
+  description: 已选/已录取课程条目
+  properties:
+    courseCode:
+      type: string
+      description: 课程代码
+      example: '016033'
+    courseName:
+      type: string
+      description: 课程名称
+      example: 高等数学（3）（强化）
+    classNo:
+      type: integer
+      description: 班号（退选 `cancelSC` 时需要）
+      example: 7
+    credit:
+      type: number
+      format: double
+      description: 学分
+      example: 3.0
+    catetory:
+      type: string
+      description: 课程大类（注意：原接口字段拼写为 `catetory`）
+      example: 通识教育
+    optimal:
+      type: string
+      description: 校区/优先说明
+      example: 松江校区
+    allowSC:
+      type: integer
+      description: 是否允许选/退课操作标识
+      example: 1
+    isEnroll:
+      type: string
+      description: 是否已录取（如 `是` / `否`）
+      example: 否
+    teachNo:
+      type: string
+      description: 授课教师工号
+      example: '10144828'
+    teachName:
+      type: string
+      description: 授课教师姓名
+      example: 韩伟伟
+    sex:
+      type: string
+      description: 教师性别
+      example: 女
+    technicalTitle:
+      type: string
+      description: 教师职称
+      example: ''
+    office:
+      type: string
+      description: 教师办公室
+      example: ''
+    email:
+      type: string
+      description: 教师邮箱
+      example: ''
+    phone:
+      type: string
+      description: 教师电话
+      example: ''
+    homepage:
+      type: string
+      description: 教师主页地址
+      example: ''
+    classTime1:
+      type: string
+      nullable: true
+      description: 上课时间 1
+      example: 周一.3.4节
+    classTime2:
+      type: string
+      nullable: true
+      description: 上课时间 2
+      example: 周三.5.6节
+    classTime3:
+      type: string
+      nullable: true
+      description: 上课时间 3
+      example: 周五.1.2节
+    classTime4:
+      type: string
+      nullable: true
+      description: 上课时间 4
+      example: null
+    classRoom1:
+      type: string
+      nullable: true
+      description: 上课教室 1
+      example: 松1229
+    classRoom2:
+      type: string
+      nullable: true
+      description: 上课教室 2
+      example: 松1229
+    classRoom3:
+      type: string
+      nullable: true
+      description: 上课教室 3
+      example: 松1229
+    classRoom4:
+      type: string
+      nullable: true
+      description: 上课教室 4
+      example: ''
+    useWeek1:
+      type: string
+      nullable: true
+      description: 上课周次 1
+      example: 1-8周
+    useWeek2:
+      type: string
+      nullable: true
+      description: 上课周次 2
+      example: 1-8周
+    useWeek3:
+      type: string
+      nullable: true
+      description: 上课周次 3
+      example: 1-8周
+    useWeek4:
+      type: string
+      nullable: true
+      description: 上课周次 4
+      example: ''
+    extend1:
+      type: string
+      description: 教师扩展信息 1
+      example: ''
+    extend2:
+      type: string
+      description: 教师扩展信息 2
+      example: ''
+    extend3:
+      type: string
+      description: 教师扩展信息 3
+      example: ''
+    extend4:
+      type: string
+      description: 教师扩展信息 4
+      example: ''
+    extend5:
+      type: string
+      description: 教师扩展信息 5
+      example: ''
+
+SelectCourseConfig:
+  type: object
+  description: 教务系统选课全局控制配置与关联学期
+  properties:
+    id:
+      type: integer
+      example: 1
+    evalSemester:
+      $ref: './common.yaml#/SemesterInfo'
+    selectSemester:
+      $ref: './common.yaml#/SemesterInfo'
+    startSchoolSemester:
+      $ref: './common.yaml#/SemesterInfo'
+    gradeYear:
+      $ref: './common.yaml#/DictItem'
+    selectCourseStatus:
+      type: string
+      description: 选课轮次/状态码
+      example: '1'
+    avgAlertCredit:
+      type: number
+      format: double
+      description: 平均预警学分
+      example: 15.0
+    quitCreditRatio:
+      type: number
+      format: double
+      description: 退课学分比例限制
+      example: 10.0
+    termWeeks:
+      type: integer
+      description: 学期周数
+      example: 16
+    allowRetake:
+      type: integer
+      description: 是否允许重修（`0` 否 / `1` 是）
+      example: 0
+    allowAbandon:
+      type: integer
+      description: 是否允许弃修/退课（`0` 否 / `1` 是）
+      example: 1
+    allowNotReg:
+      type: integer
+      description: 是否允许未注册选课（`0` 否 / `1` 是）
+      example: 0
+    allowTiming:
+      type: integer
+      description: 是否开启定时控制（`0` 否 / `1` 是）
+      example: 1
+    adminPassWord:
+      type: string
+      nullable: true
+      description: 管理员密码字段（通常为 `null`）
+      example: null

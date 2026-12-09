@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "DHU Lesson MCP Cookie Sync",
+  "version": "1.0.0",
+  "description": "自动读取东华大学教务系统（jwgl.dhu.edu.cn）Cookie 并同步到本地 DHULessonMCP 服务器",
+  "permissions": [
+    "cookies",
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://jwgl.dhu.edu.cn/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "DHU Lesson MCP Cookie Sync",
+    "default_popup": "popup.html"
+  }
+}

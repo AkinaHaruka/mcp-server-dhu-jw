@@ -1,0 +1,120 @@
+# mcp-server-dhu-jw (DHULessonMCP)
+
+基于 **FastMCP** 将东华大学教务管理系统（`jwgl.dhu.edu.cn`）选课 OpenAPI 3.0 规范封装为 **MCP (Model Context Protocol) 服务器**，内置本地 Cookie 接收服务与配套 Chrome 扩展，**无需在环境变量中手动配置 Cookie**。
+
+## 快速安装 MCP
+
+请把如下内容发给你的 Agent：
+
+```text
+"请帮我安装 https://github.com/AkinaHaruka/mcp-server-dhu-jw.git 这个MCP"
+```
+
+## 安装 Chrome 浏览器扩展（自动同步 Cookie）
+
+1. 打开 Chrome 地址栏进入 `chrome://extensions/`
+2. 打开右上角 **开发者模式**
+3. 点击 **加载已解压的扩展程序**，选择本项目的 `chrome-extension/` 目录
+4. 在 Chrome 中正常登录东华大学教务系统 `https://jwgl.dhu.edu.cn/dhu/`
+5. 扩展会自动将 `JSESSIONID` 与节点标识 `newjwgl` 推送到本地 MCP 服务器（`http://127.0.0.1:18765/cookie`），也可随时点击扩展图标手动 **立即同步 Cookie**
+
+> 安全说明：本地接收服务仅监听 `127.0.0.1`，默认拒绝来自普通网页（`http://` / `https://`）的跨站请求，仅放行浏览器扩展来源；如需进一步加固，可在环境变量和扩展弹窗中同时配置 `DHU_COOKIE_SYNC_TOKEN`。
+
+## 暴露的 MCP 能力
+
+### Resource（供 Agent 检查 Cookie 就绪状态）
+
+- `dhu://cookie/status` — 返回当前 Cookie 是否就绪（`ready`、`status`、`source`、`has_jsessionid`、`has_node_cookie`、`cookie_names`、`updated_at`、`message`），**不暴露 Cookie 原文**。
+
+### Tools（8 个接口工具）
+
+由 [openapi/openapi.yaml](openapi/openapi.yaml) 自动生成：
+
+1. `initStudInfo` — 获取当前登录学生基本信息与学号（`studBasis.basisNo`）
+2. `initSelCourses` — 查询已选/已录取课程、学分统计与选课配置
+3. `initTSCourses` — 查询培养方案课程（含 `courseCode`）、分类学分与修读成绩
+4. `initSCC` — 按课程小类（`smallSort`）查询选修/选择性必修类可选课程
+5. `initACC` — 按 `courseCode` 查询课程详情与可选教学班/教师（自动补全 DataTables 默认参数，返回 `cttId`）
+6. `scConflictCheck` — 按 `cttId` 进行选课冲突检测
+7. `scSubmit` — 按 `cttId`、`needMaterial` 提交选课
+8. `cancelSC` — 按 `courseCode`、`classNo`、`cancelType` 取消选课
+
+---
+
+## 开发者 / Agent 安装与配置参考
+
+### 1. 克隆仓库并安装依赖
+
+```bash
+git clone https://github.com/AkinaHaruka/mcp-server-dhu-jw.git
+cd mcp-server-dhu-jw
+uv sync
+```
+
+### 2. MCP 客户端 STDIO 配置示例
+
+使用浏览器扩展同步 Cookie 时，**无需配置 `JSESSION` 环境变量**：
+
+```json
+{
+  "mcpServers": {
+    "dhu-lesson": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "/path/to/mcp-server-dhu-jw",
+        "run",
+        "dhu-lesson-mcp"
+      ],
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    }
+  }
+}
+```
+
+### 3. 可选环境变量
+
+| 环境变量 | 必填 | 默认值 | 说明 |
+|---|---|---|---|
+| `JSESSION` | 否 | - | 兜底用：如不使用浏览器扩展，可手动传入完整 Cookie（如 `JSESSIONID=xxx; newjwgl=newjwgl_03`） |
+| `DHU_ENABLE_COOKIE_SERVER` | 否 | `true` | 是否启动本地 Cookie 接收服务供浏览器扩展推送 |
+| `DHU_COOKIE_SERVER_PORT` | 否 | `18765` | 本地接收服务端口（固定绑定 `127.0.0.1`） |
+| `DHU_COOKIE_SYNC_TOKEN` | 否 | 空 | 可选同步密钥，设置后扩展需在弹窗中填写一致的 Token |
+| `DHU_COOKIE_CACHE_PATH` | 否 | `~/.dhu-lesson-mcp/cookie.json` | Cookie 持久化缓存路径（重开 MCP 自动恢复；设为空禁用） |
+| `DHU_BASE_URL` | 否 | `https://jwgl.dhu.edu.cn/dhu` | 教务系统接口基础 URL |
+| `DHU_HTTP_TIMEOUT` | 否 | `30` | HTTP 请求超时时间（秒） |
+| `DHU_TRUST_ENV` | 否 | `false` | 是否继承系统代理（默认直连教务系统避免代理超时） |
+| `MCP_TRANSPORT` | 否 | `stdio` | 传输方式：`stdio`、`http` / `streamable-http`、`sse` |
+
+### 4. 项目结构
+
+```text
+mcp-server-dhu-jw/
+├── .github/workflows/ci.yml     # GitHub Actions CI（push/PR 到 main 自动校验）
+├── chrome-extension/            # Chrome MV3 扩展：自动读取 jwgl.dhu.edu.cn Cookie 并推送到 MCP
+├── openapi/                     # 拆分后的 OpenAPI 3.0.3 规范文件
+│   ├── openapi.yaml             # 入口文档
+│   ├── paths/                   # 8 个教务与选课接口定义
+│   └── components/              # 公共请求头与数据模型
+├── src/dhu_lesson_mcp/
+│   ├── cookie_bridge.py         # Cookie 存储、持久化缓存与本地接收服务（127.0.0.1:18765）
+│   ├── openapi_loader.py        # 多文件 OpenAPI $ref 自动解析与打包器
+│   └── server.py                # FastMCP 服务器入口（含 dhu://cookie/status 资源）
+├── tests/
+│   └── test_server.py           # 单元测试（OpenAPI 解析、Cookie 同步桥、Resource、8 工具请求）
+├── .env.example                 # 可选环境变量示例
+└── pyproject.toml               # uv 项目与依赖配置
+```
+
+### 5. 运行测试
+
+```bash
+uv run pytest -v
+```
+
+## 鸣谢
+
+- 本项目的 OpenAPI 规范整理、FastMCP 封装、Chrome 扩展与 CI 配置由 **Gemini 4 Neon** 协助完成。
+- 感谢 [FastMCP](https://github.com/jlowin/fastmcp) 与 [uv](https://github.com/astral-sh/uv) 提供的开发工具支持。

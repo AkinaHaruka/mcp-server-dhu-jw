@@ -1,0 +1,291 @@
+InitACCRequest:
+  type: object
+  description: |
+    查询课程可选班次的请求参数。核心业务参数为 `courseCode`，其余为前端 jQuery DataTables 表格组件标准参数。
+  required:
+    - courseCode
+  properties:
+    courseCode:
+      type: string
+      description: 课程代码（来自 `initTSCourses` 或 `initSCC`）
+      example: '016033'
+    sEcho:
+      type: integer
+      description: DataTables 请求序号
+      default: 1
+      example: 1
+    iColumns:
+      type: integer
+      description: 表格列数
+      default: 10
+      example: 10
+    sColumns:
+      type: string
+      description: 列名列表
+      default: ''
+      example: ''
+    iDisplayStart:
+      type: integer
+      description: 分页起始偏移量
+      default: 0
+      example: 0
+    iDisplayLength:
+      type: integer
+      description: 每页条数（`-1` 表示返回全部）
+      default: -1
+      example: -1
+    mDataProp_0:
+      type: string
+      default: cttId
+    mDataProp_1:
+      type: string
+      default: classNo
+    mDataProp_2:
+      type: string
+      default: maxCnt
+    mDataProp_3:
+      type: string
+      default: applyCnt
+    mDataProp_4:
+      type: string
+      default: enrollCnt
+    mDataProp_5:
+      type: string
+      default: priorMajors
+    mDataProp_6:
+      type: string
+      default: techName
+    mDataProp_7:
+      type: string
+      default: cttId
+    mDataProp_8:
+      type: string
+      default: cttId
+    mDataProp_9:
+      type: string
+      default: cttId
+    iSortCol_0:
+      type: integer
+      default: 0
+    sSortDir_0:
+      type: string
+      enum:
+        - asc
+        - desc
+      default: asc
+    iSortingCols:
+      type: integer
+      default: 1
+    bSortable_0:
+      type: boolean
+      default: false
+    bSortable_1:
+      type: boolean
+      default: false
+    bSortable_2:
+      type: boolean
+      default: false
+    bSortable_3:
+      type: boolean
+      default: false
+    bSortable_4:
+      type: boolean
+      default: false
+    bSortable_5:
+      type: boolean
+      default: false
+    bSortable_6:
+      type: boolean
+      default: false
+    bSortable_7:
+      type: boolean
+      default: false
+    bSortable_8:
+      type: boolean
+      default: false
+    bSortable_9:
+      type: boolean
+      default: false
+
+InitACCResponse:
+  type: object
+  required:
+    - curCourse
+    - aaData
+    - success
+  properties:
+    curCourse:
+      $ref: './course-detail.yaml#/CourseDetail'
+    aaData:
+      type: array
+      description: 可选教学班/教师列表
+      items:
+        $ref: '#/AvailableCourseClass'
+    success:
+      type: boolean
+      example: true
+
+AvailableCourseClass:
+  type: object
+  description: 可选教学班及授课教师信息
+  properties:
+    cttId:
+      type: integer
+      description: 教学班唯一 ID（用于 `scConflictCheck` 和 `scSubmit`）
+      example: 292312
+    crCode:
+      type: string
+      description: 课程代码
+      example: '016033'
+    crName:
+      type: string
+      description: 课程名称
+      example: 高等数学（3）（强化）
+    classNo:
+      type: integer
+      description: 班号
+      example: 1
+    scStatus:
+      type: string
+      description: 选课状态码
+      example: '1'
+    maxCnt:
+      type: integer
+      description: 教学班容量上限
+      example: 140
+    applyCnt:
+      type: integer
+      description: 当前已申请/已选人数
+      example: 154
+    enrollCnt:
+      type: integer
+      description: 已录取人数
+      example: 0
+    priorMajors:
+      type: string
+      description: 优先专业或校区范围
+      example: 松江校区
+    onlyPrior:
+      type: integer
+      description: 是否仅限优先范围学生可选（`0` 否 / `1` 是）
+      example: 0
+    inPriorScope:
+      type: integer
+      description: 当前学生是否在优先范围内（`0` 否 / `1` 是）
+      example: 0
+    pd:
+      type: string
+      description: 排队/配对标识
+      example: '0'
+    techNo:
+      type: string
+      description: 教师工号
+      example: '10142503'
+    techName:
+      type: string
+      description: 教师姓名
+      example: 高剑明
+    sex:
+      type: string
+      description: 教师性别
+      example: 男
+    technicalTitle:
+      type: string
+      description: 教师职称
+      example: 副教授
+    office:
+      type: string
+      description: 教师办公室
+      example: ''
+    email:
+      type: string
+      description: 教师邮箱
+      example: ''
+    phone:
+      type: string
+      description: 教师联系电话
+      example: ''
+    homepage:
+      type: string
+      description: 教师个人主页链接
+      example: ''
+    classTime1:
+      type: string
+      nullable: true
+      description: 上课时间 1
+      example: 周一.1.2节
+    classTime2:
+      type: string
+      nullable: true
+      description: 上课时间 2
+      example: 周三.3.4节
+    classTime3:
+      type: string
+      nullable: true
+      description: 上课时间 3
+      example: 周五.5.6节
+    classTime4:
+      type: string
+      nullable: true
+      description: 上课时间 4
+      example: null
+    roomcode1:
+      type: string
+      nullable: true
+      description: 上课教室 1
+      example: 松1229
+    roomcode2:
+      type: string
+      nullable: true
+      description: 上课教室 2
+      example: 松1229
+    roomcode3:
+      type: string
+      nullable: true
+      description: 上课教室 3
+      example: 松1229
+    roomcode4:
+      type: string
+      nullable: true
+      description: 上课教室 4
+      example: ''
+    useWeek1:
+      type: string
+      nullable: true
+      description: 上课周次 1
+      example: 1-8周
+    useWeek2:
+      type: string
+      nullable: true
+      description: 上课周次 2
+      example: 1-8周
+    useWeek3:
+      type: string
+      nullable: true
+      description: 上课周次 3
+      example: 1-8周
+    useWeek4:
+      type: string
+      nullable: true
+      description: 上课周次 4
+      example: ''
+    extend1:
+      type: string
+      description: 教师扩展信息 1
+      example: ''
+    extend2:
+      type: string
+      description: 教师扩展信息 2（如教师寄语）
+      example: ''
+    extend3:
+      type: string
+      description: 教师扩展信息 3
+      example: ''
+    extend4:
+      type: string
+      description: 教师扩展信息 4（如讲授课程说明）
+      example: ''
+    extend5:
+      type: string
+      description: 教师扩展信息 5（如欢迎语）
+      example: ''

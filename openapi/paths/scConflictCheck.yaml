@@ -1,0 +1,21 @@
+post:
+  tags:
+    - 选课操作
+  summary: 选课冲突检测
+  description: 在正式提交选课前，检测指定教学班（`cttId`）与当前已选课程是否存在时间或选课规则冲突。
+  operationId: scConflictCheck
+  parameters:
+    - $ref: '../components/parameters.yaml#/XRequestedWithHeader'
+  requestBody:
+    required: true
+    content:
+      application/x-www-form-urlencoded:
+        schema:
+          $ref: '../components/schemas/actions.yaml#/SCConflictCheckRequest'
+  responses:
+    '200':
+      description: 返回冲突检测结果
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/common.yaml#/OperationResponse'

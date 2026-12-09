@@ -1,0 +1,71 @@
+InitSCCRequest:
+  type: object
+  required:
+    - smallSort
+  properties:
+    smallSort:
+      type: string
+      description: 课程小类名称（来自 `initTSCourses` 的 `tsCourses.courseCategory` 或 `tsCourses.tsCourseMapWidthCategory`）
+      example: 思想政治理论课选修类
+
+InitSCCResponse:
+  type: object
+  required:
+    - sccs
+    - errMsgs
+    - success
+  properties:
+    sccs:
+      type: array
+      description: 该类别下的可选课程列表
+      items:
+        $ref: '#/SelectableCategoryCourse'
+    errMsgs:
+      type: array
+      description: 错误提示消息列表
+      items:
+        type: string
+    success:
+      type: boolean
+      example: true
+
+SelectableCategoryCourse:
+  type: object
+  description: 选修/选择性必修类别下的可选课程条目
+  properties:
+    courseCode:
+      type: string
+      description: 课程代码（用于调用 `initACC` 查询可选班次）
+      example: '231101'
+    courseName:
+      type: string
+      description: 课程名称
+      example: 党史
+    credit:
+      type: string
+      description: 学分（注意：此接口返回类型为字符串）
+      example: '1'
+    bigSort:
+      type: string
+      description: 课程大类（部分课程为空字符串）
+      example: 通识教育
+    smallSortDesc:
+      type: string
+      description: 小类说明
+      example: ''
+    score:
+      type: string
+      description: 已修成绩（未修为空字符串）
+      example: ''
+    shortIntroduction:
+      type: string
+      description: 课程简介
+      example: 通过本门课程学习来了解中国共产党的奋斗历程...
+    teachOutline:
+      type: string
+      description: 教学大纲文件名
+      example: 231101dg.docx
+    teachCanlendar:
+      type: string
+      description: 教学日历文件名（注意：原接口字段拼写为 `teachCanlendar`）
+      example: 231101rl.docx

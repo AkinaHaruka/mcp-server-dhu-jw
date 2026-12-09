@@ -1,0 +1,23 @@
+post:
+  tags:
+    - 选课查询
+  summary: 按小类查询选修/选择性必修类可选课程
+  description: |
+    根据课程小类名称（`smallSort`）查询该类别下的可选课程列表。
+    返回的 `courseCode` 可进一步用于调用 `POST /selectcourse/initACC` 查询具体教学班与教师。
+  operationId: initSCC
+  parameters:
+    - $ref: '../components/parameters.yaml#/XRequestedWithHeader'
+  requestBody:
+    required: true
+    content:
+      application/x-www-form-urlencoded:
+        schema:
+          $ref: '../components/schemas/category-courses.yaml#/InitSCCRequest'
+  responses:
+    '200':
+      description: 成功返回该类别下的可选课程列表
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/category-courses.yaml#/InitSCCResponse'

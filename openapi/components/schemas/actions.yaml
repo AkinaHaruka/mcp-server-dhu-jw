@@ -1,0 +1,45 @@
+SCConflictCheckRequest:
+  type: object
+  required:
+    - cttId
+  properties:
+    cttId:
+      type: integer
+      description: 教学班唯一 ID（来自 `initACC` 响应的 `aaData[].cttId`）
+      example: 292318
+
+SCSubmitRequest:
+  type: object
+  required:
+    - cttId
+    - needMaterial
+  properties:
+    cttId:
+      type: integer
+      description: 教学班唯一 ID（来自 `initACC` 响应的 `aaData[].cttId`）
+      example: 292318
+    needMaterial:
+      type: boolean
+      description: 是否订购教材
+      default: false
+      example: false
+
+CancelSCRequest:
+  type: object
+  required:
+    - courseCode
+    - classNo
+    - cancelType
+  properties:
+    courseCode:
+      type: string
+      description: 课程代码（来自 `initSelCourses` 的 `selectedCourses[].courseCode`）
+      example: '016033'
+    classNo:
+      type: integer
+      description: 班号（来自 `initSelCourses` 的 `selectedCourses[].classNo`）
+      example: 7
+    cancelType:
+      type: integer
+      description: 退选类型标识
+      example: 2

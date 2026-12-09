@@ -1,0 +1,96 @@
+OperationResponse:
+  type: object
+  description: 通用操作结果响应（失败时可能附带额外错误信息字段）
+  required:
+    - success
+  properties:
+    success:
+      type: boolean
+      description: 操作是否成功
+      example: true
+  additionalProperties: true
+
+SemesterInfo:
+  type: object
+  description: 学期信息
+  properties:
+    id:
+      type: integer
+      description: 学期 ID
+      example: 89
+    semesterNo:
+      type: string
+      description: 学期编号（如 `20262027s`，用于 `initTSCourses` 的 `scSemester` 参数）
+      example: 20262027s
+    semesterName:
+      type: string
+      description: 学期中文名称
+      example: 20262027学年第二学期
+    semesterCode:
+      type: string
+      description: 学期序号代码（如 `1`、`2`）
+      example: '2'
+    year:
+      type: string
+      description: 学年起始年份
+      example: '2026'
+    schoolTime:
+      type: string
+      format: date
+      description: 开学日期
+      example: '2027-02-22'
+    allWeeks:
+      type: number
+      format: double
+      description: 学期总周数
+      example: 27.0
+    classWeeks:
+      type: number
+      format: double
+      description: 授课周数
+      example: 16.0
+    testWeeks:
+      type: number
+      format: double
+      description: 考试周数
+      example: 1.5
+    current:
+      type: integer
+      description: 是否当前学期标识
+      example: 0
+    currentCourse:
+      type: integer
+      description: 是否当前开课学期标识
+      example: 0
+
+DictItem:
+  type: object
+  description: 数据字典条目（如年级字典）
+  properties:
+    id:
+      type: integer
+      example: 13251
+    dictId:
+      type: integer
+      example: 225
+    itemName:
+      type: string
+      example: 2025a
+    itemCode:
+      type: string
+      example: 2025a
+    itemValue:
+      type: string
+      nullable: true
+      example: null
+    parentValue:
+      type: string
+      nullable: true
+      example: null
+    description:
+      type: string
+      nullable: true
+      example: null
+    status:
+      type: integer
+      example: 1

@@ -62,3 +62,17 @@ jobs:
 
       - name: Run pytest suite
         run: uv run pytest -v
+
+      - name: Build wheel and verify bundled OpenAPI spec
+        run: |
+          uv build
+          uv run python -c "
+          import zipfile
+          from pathlib import Path
+          wheels = list(Path('dist').glob('*.whl'))
+          assert len(wheels) == 1
+          with zipfile.ZipFile(wheels[0]) as zf:
+              names = set(zf.namelist())
+          assert 'dhu_lesson_mcp/openapi/openapi.yaml' in names
+          print('Wheel bundle OK:', wheels[0].name)
+          "

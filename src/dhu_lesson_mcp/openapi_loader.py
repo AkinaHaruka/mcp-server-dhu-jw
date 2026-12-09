@@ -8,7 +8,18 @@ from typing import Any
 
 import yaml
 
-DEFAULT_OPENAPI_PATH = Path(__file__).resolve().parents[2] / "openapi" / "openapi.yaml"
+def _resolve_default_openapi_path() -> Path:
+    """Locate `openapi/openapi.yaml` in editable repo checkout or installed wheel."""
+    repo_candidate = Path(__file__).resolve().parents[2] / "openapi" / "openapi.yaml"
+    if repo_candidate.is_file():
+        return repo_candidate
+    bundled_candidate = Path(__file__).resolve().parent / "openapi" / "openapi.yaml"
+    if bundled_candidate.is_file():
+        return bundled_candidate
+    return repo_candidate
+
+
+DEFAULT_OPENAPI_PATH = _resolve_default_openapi_path()
 
 _COMPONENT_DIR_SECTIONS = {
     "schemas": "schemas",

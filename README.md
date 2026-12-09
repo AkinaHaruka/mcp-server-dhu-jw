@@ -12,11 +12,12 @@
 
 ## 安装 Chrome 浏览器扩展（自动同步 Cookie）
 
-1. 打开 Chrome 地址栏进入 `chrome://extensions/`
-2. 打开右上角 **开发者模式**
-3. 点击 **加载已解压的扩展程序**，选择本项目的 `chrome-extension/` 目录
-4. 在 Chrome 中正常登录东华大学教务系统 `https://jwgl.dhu.edu.cn/dhu/`
-5. 扩展会自动将 `JSESSIONID` 与节点标识 `newjwgl` 推送到本地 MCP 服务器（`http://127.0.0.1:18765/cookie`），也可随时点击扩展图标手动 **立即同步 Cookie**
+1. 从 [GitHub Releases](https://github.com/AkinaHaruka/mcp-server-dhu-jw/releases) 下载最新的 `dhu-lesson-mcp-chrome-extension-*.zip` 并解压（或直接使用仓库内的 `chrome-extension/` 目录）
+2. 打开 Chrome 地址栏进入 `chrome://extensions/`
+3. 打开右上角 **开发者模式**
+4. 点击 **加载已解压的扩展程序**，选择解压后的扩展目录
+5. 在 Chrome 中正常登录东华大学教务系统 `https://jwgl.dhu.edu.cn/dhu/`
+6. 扩展会自动将 `JSESSIONID` 与节点标识 `newjwgl` 推送到本地 MCP 服务器（`http://127.0.0.1:18765/cookie`），也可随时点击扩展图标手动 **立即同步 Cookie**
 
 > 安全说明：本地接收服务仅监听 `127.0.0.1`，默认拒绝来自普通网页（`http://` / `https://`）的跨站请求，仅放行浏览器扩展来源；如需进一步加固，可在环境变量和扩展弹窗中同时配置 `DHU_COOKIE_SYNC_TOKEN`。
 
@@ -43,17 +44,35 @@
 
 ## 开发者 / Agent 安装与配置参考
 
-### 1. 克隆仓库并安装依赖
+### 方式一：免克隆 `uvx` 一键接入（推荐）
+
+无需 `git clone` 和手动创建虚拟环境，MCP 客户端直接配置 `uvx` 即可运行（使用浏览器扩展同步 Cookie 时，**无需配置 `JSESSION` 环境变量**）：
+
+```json
+{
+  "mcpServers": {
+    "dhu-lesson": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/AkinaHaruka/mcp-server-dhu-jw.git",
+        "dhu-lesson-mcp"
+      ],
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    }
+  }
+}
+```
+
+### 方式二：本地源码开发接入
 
 ```bash
 git clone https://github.com/AkinaHaruka/mcp-server-dhu-jw.git
 cd mcp-server-dhu-jw
 uv sync
 ```
-
-### 2. MCP 客户端 STDIO 配置示例
-
-使用浏览器扩展同步 Cookie 时，**无需配置 `JSESSION` 环境变量**：
 
 ```json
 {
@@ -93,7 +112,9 @@ uv sync
 
 ```text
 mcp-server-dhu-jw/
-├── .github/workflows/ci.yml     # GitHub Actions CI（push/PR 到 main 自动校验）
+├── .github/workflows/
+│   ├── ci.yml                   # GitHub Actions CI（push/PR 到 main 自动校验与构建）
+│   └── release.yml              # 打 v* tag 自动构建 wheel 与 Chrome 扩展 zip 并发布 Release
 ├── chrome-extension/            # Chrome MV3 扩展：自动读取 jwgl.dhu.edu.cn Cookie 并推送到 MCP
 ├── openapi/                     # 拆分后的 OpenAPI 3.0.3 规范文件
 │   ├── openapi.yaml             # 入口文档

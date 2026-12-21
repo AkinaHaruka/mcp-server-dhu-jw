@@ -24,6 +24,7 @@ EXPECTED_TOOLS = {
     "check_course_conflict",
     "select_course",
     "drop_course",
+    "retry_tool",
 }
 
 
@@ -516,3 +517,388 @@ def test_response_compaction_strips_noise_and_preserves_key_fields() -> None:
             assert "basisPhoto" in stud["studBasis"]
 
     asyncio.run(exercise_raw())
+
+
+def test_timeout_env_default_and_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("dhu_lesson_mcp.server.load_dotenv", lambda *a, **kw: False)
+    monkeypatch.delenv("DHU_HTTP_TIMEOUT", raising=False)
+    monkeypatch.delenv("DHU_HTTP_MAX_RETRIES", raising=False)
+    monkeypatch.delenv("DHU_HTTP_RETRY_BACKOFF", raising=False)
+
+    mcp_default = create_server(
+        jsession="test-token",
+        enable_cookie_server=False,
+        cache_path=None,
+    )
+    provider_default = mcp_default.providers[-1]
+    assert provider_default._client.timeout == httpx2.Timeout(10.0)  # type: ignore[attr-defined]
+
+    monkeypatch.setenv("DHU_HTTP_TIMEOUT", "5.5")
+    mcp_custom = create_server(
+        jsession="test-token",
+        enable_cookie_server=False,
+        cache_path=None,
+    )
+    provider_custom = mcp_custom.providers[-1]
+    assert provider_custom._client.timeout == httpx2.Timeout(5.5)  # type: ignore[attr-defined]
+
+    with pytest.raises(ValueError, match="timeout"):
+        create_server(
+            jsession="test-token",
+            timeout=0,
+            enable_cookie_server=False,
+            cache_path=None,
+        )
+
+    with pytest.raises(ValueError, match="max_retries"):
+        create_server(
+            jsession="test-token",
+            max_retries=-1,
+            enable_cookie_server=False,
+            cache_path=None,
+        )
+
+
+def test_retry_on_timeout_and_preserves_request_body() -> None:
+    attempts = 0
+    seen_bodies: list[bytes] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        nonlocal attempts
+        attempts += 1
+        body = b"".join(chunk for chunk in request.stream)
+        seen_bodies.append(body)
+        if attempts <= 2:
+            raise httpx2.ReadTimeout("timed out", request=request)
+        return httpx2.Response(200, json={"success": True})
+
+    mcp = create_server(
+        jsession="test-token",
+        enable_cookie_server=False,
+        cache_path=None,
+        max_retries=2,
+        retry_backoff=0.0,
+        transport=httpx2.MockTransport(handler),
+    )
+
+    async def exercise() -> None:
+        async with Client(mcp) as client:
+            res = await client.call_tool("list_course_classes", {"courseCode": "016033"})
+            assert res.structured_content == {"success": True}
+
+    asyncio.run(exercise())
+
+    assert attempts == 3
+    assert len(seen_bodies) == 3
+    final_form = parse_qs(seen_bodies[-1].decode("utf-8"), keep_blank_values=True)
+    assert final_form["courseCode"] == ["016033"]
+    assert final_form["iDisplayLength"] == ["-1"]
+    assert final_form["iColumns"] == ["10"]
+    assert final_form["bSortable_0"] == ["false"]
+
+
+def test_retry_exhaustion_and_disable_via_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("dhu_lesson_mcp.server.load_dotenv", lambda *a, **kw: False)
+    attempts = 0
+
+    def always_timeout(request: httpx2.Request) -> httpx2.Response:
+        nonlocal attempts
+        attempts += 1
+        raise httpx2.ReadTimeout("still timing out", request=request)
+
+    mcp = create_server(
+        jsession="test-token",
+        enable_cookie_server=False,
+        cache_path=None,
+        max_retries=1,
+        retry_backoff=0.0,
+        transport=httpx2.MockTransport(always_timeout),
+    )
+
+    async def exercise(server: object) -> None:
+        async with Client(server) as client:  # type: ignore[arg-type]
+            with pytest.raises(Exception, match="[Tt]im"):
+                await client.call_tool("get_selected_courses", {})
+
+    asyncio.run(exercise(mcp))
+    assert attempts == 2
+
+    # Disable retries via env var
+    attempts = 0
+    monkeypatch.setenv("DHU_HTTP_MAX_RETRIES", "0")
+    monkeypatch.setenv("DHU_HTTP_RETRY_BACKOFF", "0")
+    mcp_no_retry = create_server(
+        jsession="test-token",
+        enable_cookie_server=False,
+        cache_path=None,
+        transport=httpx2.MockTransport(always_timeout),
+    )
+
+    asyncio.run(exercise(mcp_no_retry))
+    assert attempts == 1
+
+
+def test_retry_on_transient_5xx_and_no_retry_on_4xx() -> None:
+    attempts_5xx = 0
+
+    def flaky_503(request: httpx2.Request) -> httpx2.Response:
+        nonlocal attempts_5xx
+        attempts_5xx += 1
+        if attempts_5xx == 1:
+            return httpx2.Response(503, text="Service Unavailable")
+        return httpx2.Response(200, json={"success": True})
+
+    mcp_503 = create_server(
+        jsession="test-token",
+        enable_cookie_server=False,
+        cache_path=None,
+        max_retries=2,
+        retry_backoff=0.0,
+        transport=httpx2.MockTransport(flaky_503),
+    )
+
+    async def exercise_503() -> None:
+        async with Client(mcp_503) as client:
+            res = await client.call_tool("get_selected_courses", {})
+            assert res.structured_content == {"success": True}
+
+    asyncio.run(exercise_503())
+    assert attempts_5xx == 2
+
+    attempts_4xx = 0
+
+    def bad_request(request: httpx2.Request) -> httpx2.Response:
+        nonlocal attempts_4xx
+        attempts_4xx += 1
+        return httpx2.Response(400, json={"success": False, "error": "bad request"})
+
+    mcp_400 = create_server(
+        jsession="test-token",
+        enable_cookie_server=False,
+        cache_path=None,
+        max_retries=2,
+        retry_backoff=0.0,
+        transport=httpx2.MockTransport(bad_request),
+    )
+
+    async def exercise_400() -> None:
+        async with Client(mcp_400) as client:
+            with pytest.raises(Exception, match="400"):
+                await client.call_tool("get_selected_courses", {})
+
+    asyncio.run(exercise_400())
+    assert attempts_4xx == 1
+
+
+def test_retry_tool_retries_on_timeout_and_returns_result() -> None:
+    attempts = 0
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts <= 2:
+            raise httpx2.ReadTimeout("timed out", request=request)
+        return httpx2.Response(
+            200,
+            json={
+                "success": True,
+                "studBasis": {
+                    "basisNo": "250000001",
+                    "basisName": "张三",
+                    "basisClass": "电信类2609",
+                },
+            },
+        )
+
+    mcp = create_server(
+        jsession="test-token",
+        enable_cookie_server=False,
+        cache_path=None,
+        max_retries=0,
+        transport=httpx2.MockTransport(handler),
+    )
+
+    async def exercise() -> None:
+        async with Client(mcp) as client:
+            res = await client.call_tool(
+                "retry_tool",
+                {
+                    "tool_name": "get_student_info",
+                    "arguments": {},
+                    "max_retries": 3,
+                    "retry_interval": 0.0,
+                },
+            )
+            assert res.structured_content == {
+                "success": True,
+                "studBasis": {"basisNo": "250000001", "basisName": "张三"},
+            }
+
+    asyncio.run(exercise())
+    assert attempts == 3
+
+
+def test_retry_tool_stops_at_max_retries_on_timeout() -> None:
+    attempts = 0
+
+    def always_timeout(request: httpx2.Request) -> httpx2.Response:
+        nonlocal attempts
+        attempts += 1
+        raise httpx2.ReadTimeout("timed out", request=request)
+
+    mcp = create_server(
+        jsession="test-token",
+        enable_cookie_server=False,
+        cache_path=None,
+        max_retries=0,
+        transport=httpx2.MockTransport(always_timeout),
+    )
+
+    async def exercise() -> None:
+        async with Client(mcp) as client:
+            with pytest.raises(Exception, match="[Tt]im"):
+                await client.call_tool(
+                    "retry_tool",
+                    {
+                        "tool_name": "get_selected_courses",
+                        "arguments": {},
+                        "max_retries": 2,
+                        "retry_interval": 0.0,
+                    },
+                )
+
+    asyncio.run(exercise())
+    assert attempts == 3
+
+
+def test_retry_tool_raises_on_unknown_tool_and_invalid_params() -> None:
+    mcp = create_server(
+        jsession="test-token",
+        enable_cookie_server=False,
+        cache_path=None,
+        max_retries=0,
+        transport=httpx2.MockTransport(
+            lambda request: httpx2.Response(200, json={"success": True})
+        ),
+    )
+
+    async def exercise() -> None:
+        async with Client(mcp) as client:
+            with pytest.raises(Exception, match="工具不存在|Unknown"):
+                await client.call_tool(
+                    "retry_tool", {"tool_name": "non_existent_tool"}
+                )
+            with pytest.raises(Exception, match="递归"):
+                await client.call_tool("retry_tool", {"tool_name": "retry_tool"})
+            with pytest.raises(Exception, match="max_retries"):
+                await client.call_tool(
+                    "retry_tool",
+                    {"tool_name": "get_student_info", "max_retries": -1},
+                )
+            with pytest.raises(Exception, match="retry_interval"):
+                await client.call_tool(
+                    "retry_tool",
+                    {"tool_name": "get_student_info", "retry_interval": -0.5},
+                )
+
+    asyncio.run(exercise())
+
+
+def test_retry_tool_does_not_retry_non_timeout_errors() -> None:
+    attempts = 0
+
+    def bad_request(request: httpx2.Request) -> httpx2.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx2.Response(400, json={"success": False, "error": "bad request"})
+
+    mcp = create_server(
+        jsession="test-token",
+        enable_cookie_server=False,
+        cache_path=None,
+        max_retries=0,
+        transport=httpx2.MockTransport(bad_request),
+    )
+
+    async def exercise() -> None:
+        async with Client(mcp) as client:
+            with pytest.raises(Exception, match="400"):
+                await client.call_tool(
+                    "retry_tool",
+                    {
+                        "tool_name": "get_selected_courses",
+                        "arguments": {},
+                        "max_retries": 3,
+                        "retry_interval": 0.0,
+                    },
+                )
+
+    asyncio.run(exercise())
+    assert attempts == 1
+
+
+def test_retry_tool_respects_retry_interval(monkeypatch: pytest.MonkeyPatch) -> None:
+    sleeps: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+
+    monkeypatch.setattr("dhu_lesson_mcp.server.asyncio.sleep", fake_sleep)
+
+    attempts = 0
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts <= 2:
+            raise httpx2.ReadTimeout("timed out", request=request)
+        return httpx2.Response(200, json={"success": True})
+
+    mcp = create_server(
+        jsession="test-token",
+        enable_cookie_server=False,
+        cache_path=None,
+        max_retries=0,
+        transport=httpx2.MockTransport(handler),
+    )
+
+    async def exercise() -> None:
+        async with Client(mcp) as client:
+            res = await client.call_tool(
+                "retry_tool",
+                {
+                    "tool_name": "get_selected_courses",
+                    "arguments": {},
+                    "max_retries": 3,
+                    "retry_interval": 0.25,
+                },
+            )
+            assert res.structured_content == {"success": True}
+
+    asyncio.run(exercise())
+    assert attempts == 3
+    assert sleeps == [0.25, 0.25]
+
+
+def test_custom_and_missing_instructions_file(tmp_path: Path) -> None:
+    custom_file = tmp_path / "custom_instructions.md"
+    custom_file.write_text("\n  自定义 Agent 提示词内容  \n", encoding="utf-8")
+
+    mcp = create_server(
+        jsession="test-token",
+        instructions_path=custom_file,
+        enable_cookie_server=False,
+        cache_path=None,
+    )
+    assert mcp.instructions == "自定义 Agent 提示词内容"
+
+    missing_file = tmp_path / "does_not_exist.md"
+    with pytest.raises(FileNotFoundError, match="does_not_exist.md"):
+        create_server(
+            jsession="test-token",
+            instructions_path=missing_file,
+            enable_cookie_server=False,
+            cache_path=None,
+        )

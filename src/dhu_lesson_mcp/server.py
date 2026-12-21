@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl, urlencode
 
 import httpx2
 from dotenv import load_dotenv
 from fastmcp import FastMCP
+from fastmcp.exceptions import NotFoundError, ToolError
+from fastmcp.tools.base import ToolResult
+from fastmcp.utilities.exceptions import is_timeout_error
 
 from dhu_lesson_mcp.cookie_bridge import (
     DEFAULT_COOKIE_CACHE_PATH,
@@ -21,184 +25,58 @@ from dhu_lesson_mcp.cookie_bridge import (
     CookieStore,
     parse_session_cookies,
 )
+from dhu_lesson_mcp.http_client import (
+    DEFAULT_MAX_RETRIES,
+    DEFAULT_RETRY_BACKOFF,
+    DEFAULT_TIMEOUT,
+    RetryingAsyncTransport,
+    create_http_client,
+)
 from dhu_lesson_mcp.openapi_loader import DEFAULT_OPENAPI_PATH, load_openapi_spec
-from dhu_lesson_mcp.response_filter import filter_response_payload
 
-DEFAULT_TIMEOUT = 30.0
-DEFAULT_REFERER = "https://jwgl.dhu.edu.cn/dhu/selectcourse/toSH"
 COOKIE_STATUS_RESOURCE_URI = "dhu://cookie/status"
 
-# jQuery DataTables default parameters expected by POST /selectcourse/initACC
-INIT_ACC_DEFAULT_FORM_FIELDS: dict[str, str] = {
-    "sEcho": "1",
-    "iColumns": "10",
-    "sColumns": "",
-    "iDisplayStart": "0",
-    "iDisplayLength": "-1",
-    "mDataProp_0": "cttId",
-    "mDataProp_1": "classNo",
-    "mDataProp_2": "maxCnt",
-    "mDataProp_3": "applyCnt",
-    "mDataProp_4": "enrollCnt",
-    "mDataProp_5": "priorMajors",
-    "mDataProp_6": "techName",
-    "mDataProp_7": "cttId",
-    "mDataProp_8": "cttId",
-    "mDataProp_9": "cttId",
-    "iSortCol_0": "0",
-    "sSortDir_0": "asc",
-    "iSortingCols": "1",
-    "bSortable_0": "false",
-    "bSortable_1": "false",
-    "bSortable_2": "false",
-    "bSortable_3": "false",
-    "bSortable_4": "false",
-    "bSortable_5": "false",
-    "bSortable_6": "false",
-    "bSortable_7": "false",
-    "bSortable_8": "false",
-    "bSortable_9": "false",
-}
-
-SERVER_INSTRUCTIONS = """
-东华大学教务系统选课 MCP 服务器（基于 OpenAPI 规范封装）。
-
-## 选课机制说明（重要）
-东华大学本科生选课分为两轮：
-1. **第一轮选课（预选/抽签轮）**：不分提交先后顺序，选课结束后由系统随机分配是否录取。
-   - 因此在第一轮中出现「已报名/申请人数（`applyCnt`）大于课程容量上限（`maxCnt`）」属于**完全正常现象**，请不要对此感到困惑，也不要误判为“已满无法报名”，学生依然可以正常报名该教学班参与抽签；此阶段已录取人数（`enrollCnt`）通常为 `0`。
-2. **第二轮选课（正选/补退选轮）**：采用**先到先得**机制，选上即直接录取，此时应关注剩余名额（`maxCnt - enrollCnt`）。
-
-## Cookie 鉴权与状态检查
-- 本服务器内置本地 Cookie 接收服务，配合项目 `chrome-extension/` 浏览器扩展自动从 Chrome 同步教务系统 Cookie，**无需在环境变量中手动配置 `JSESSION`**（如配置了环境变量 `JSESSION` 也可作为兜底）。
-- 在调用任何教务接口前，或遇到鉴权失败提示时，请先读取 MCP Resource `dhu://cookie/status` 确认 Cookie 是否已就绪；若未就绪或已过期，请引导用户在 Chrome 登录 `https://jwgl.dhu.edu.cn/dhu/` 并通过扩展同步。
-
-## 推荐调用流程
-1. 读取资源 `dhu://cookie/status`，确认 Cookie 状态为 `ready`。
-2. 调用 `get_student_info` 获取当前登录学生的学号（`studBasis.basisNo`）和姓名（`studBasis.basisName`）。
-3. 调用 `get_selected_courses` 获取当前已选/已录取课程、学分统计与当前选课学期编号（`sct.selectSemester.semesterNo`）。
-4. 调用 `get_training_plan_courses`（传入学号 `studNo`、学期编号 `scSemester`、`type="selectCourse"`）获取培养方案课程列表（提取 `courseCode`）与通识/选修小类列表。
-5. 如需查询选修/选择性必修类课程，调用 `list_category_courses`（传入小类名称 `smallSort`）获取可选课程及 `courseCode`。
-6. 调用 `list_course_classes`（传入 `courseCode`）查询该课程详情及所有可选教学班/教师（提取教学班 `cttId`）。
-7. 选课前调用 `check_course_conflict`（传入 `cttId`）进行冲突检测。
-8. 调用 `select_course`（传入 `cttId` 和 `needMaterial`）提交选课。
-9. 如需退选，调用 `drop_course`（传入 `courseCode`、`classNo`、`cancelType`）。
-""".strip()
+logger = logging.getLogger(__name__)
 
 
-def _normalize_form_urlencoded_request(request: httpx2.Request) -> None:
-    """Normalize form-urlencoded request bodies for DHU Java backend compatibility.
-
-    1. Lowercases Python-style `True`/`False` form values to `true`/`false`.
-    2. Fills default jQuery DataTables parameters for `/selectcourse/initACC` when omitted.
-    """
-    content_type = request.headers.get("content-type", "").lower()
-    if "application/x-www-form-urlencoded" not in content_type:
-        return
-
-    raw_body = request.read().decode("utf-8")
-    pairs = parse_qsl(raw_body, keep_blank_values=True)
-    normalized: list[tuple[str, str]] = []
-    present_keys: set[str] = set()
-
-    for key, val in pairs:
-        present_keys.add(key)
-        if val == "True":
-            val = "true"
-        elif val == "False":
-            val = "false"
-        normalized.append((key, val))
-
-    if request.url.path.rstrip("/").endswith("/selectcourse/initACC"):
-        defaults_to_add = [
-            (k, v)
-            for k, v in INIT_ACC_DEFAULT_FORM_FIELDS.items()
-            if k not in present_keys
-        ]
-        # Keep DataTables defaults ahead of courseCode, matching browser request order
-        normalized = defaults_to_add + normalized
-
-    encoded = urlencode(normalized).encode("utf-8")
-    request._content = encoded
-    request.stream = httpx2.ByteStream(encoded)
-    request.headers["content-length"] = str(len(encoded))
-    request.headers["content-type"] = "application/x-www-form-urlencoded;charset=UTF-8"
-
-
-def create_http_client(
-    *,
-    base_url: str,
-    cookie_store: CookieStore,
-    timeout: float = DEFAULT_TIMEOUT,
-    trust_env: bool = False,
-    compact_response: bool = True,
-    transport: httpx2.AsyncBaseTransport | None = None,
-) -> httpx2.AsyncClient:
-    """Create an `httpx2.AsyncClient` that dynamically injects active DHU cookies."""
-
-    async def _on_request(request: httpx2.Request) -> None:
-        cookies = cookie_store.get_cookies()
-        if not cookies:
-            raise ValueError(
-                "教务系统 Cookie 尚未就绪或已过期。请先读取资源 dhu://cookie/status 查看状态，"
-                "并引导用户在 Chrome 浏览器登录 https://jwgl.dhu.edu.cn/dhu/ 后通过扩展同步 Cookie。"
-            )
-        request.headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in cookies.items())
-        _normalize_form_urlencoded_request(request)
-
-    async def _on_response(response: httpx2.Response) -> None:
-        """Detect DHU session-expired 200 responses and compact verbose JSON payloads."""
-        if response.status_code != 200:
-            return
-
-        raw = await response.aread()
-        text = raw.decode("utf-8", errors="replace").strip()
-        lower = text.lower()
-        if text == "/dhu/casLogin" or lower.startswith(("<!doctype html", "<html")):
-            cookie_store.mark_expired()
-            payload = json.dumps(
-                {
-                    "success": False,
-                    "error": (
-                        "教务系统会话已过期或无效，请在 Chrome 重新登录 "
-                        "https://jwgl.dhu.edu.cn/dhu/ 并通过浏览器扩展同步 Cookie（或更新 JSESSION）。"
-                    ),
-                    "upstream": text[:120],
-                },
-                ensure_ascii=False,
-            ).encode("utf-8")
-            response.status_code = 401
-            response._content = payload
-            response.headers["content-type"] = "application/json; charset=utf-8"
-            response.headers["content-length"] = str(len(payload))
-            return
-
-        if compact_response and text:
-            try:
-                data = json.loads(text)
-            except json.JSONDecodeError:
-                return
-            filtered = filter_response_payload(response.request.url.path, data)
-            if filtered is not data:
-                encoded = json.dumps(filtered, ensure_ascii=False).encode("utf-8")
-                response._content = encoded
-                response.headers["content-length"] = str(len(encoded))
-
-    headers = {
-        "Accept": "application/json, text/javascript, */*; q=0.01",
-        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-        "X-Requested-With": "XMLHttpRequest",
-        "Referer": DEFAULT_REFERER,
-    }
-    return httpx2.AsyncClient(
-        base_url=base_url,
-        headers=headers,
-        timeout=timeout,
-        follow_redirects=False,
-        trust_env=trust_env,
-        event_hooks={"request": [_on_request], "response": [_on_response]},
-        transport=transport,
+def _resolve_default_instructions_path() -> Path:
+    """Locate `prompts/agent_instructions.md` in repo checkout or installed wheel."""
+    repo_candidate = (
+        Path(__file__).resolve().parents[2] / "prompts" / "agent_instructions.md"
     )
+    if repo_candidate.is_file():
+        return repo_candidate
+    bundled_candidate = (
+        Path(__file__).resolve().parent / "prompts" / "agent_instructions.md"
+    )
+    if bundled_candidate.is_file():
+        return bundled_candidate
+    return repo_candidate
+
+
+DEFAULT_INSTRUCTIONS_PATH = _resolve_default_instructions_path()
+
+
+def load_server_instructions(instructions_path: Path | str | None = None) -> str:
+    """Load Agent instructions text from a Markdown file."""
+    target = Path(instructions_path or DEFAULT_INSTRUCTIONS_PATH).resolve()
+    if not target.is_file():
+        raise FileNotFoundError(f"Agent instructions file not found: {target}")
+    return target.read_text(encoding="utf-8").strip()
+
+
+def _is_timeout_exception(exc: BaseException) -> bool:
+    """Return True if exc or any chained cause/context represents a timeout."""
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if isinstance(cur, (httpx2.TimeoutException, TimeoutError)) or is_timeout_error(cur):
+            return True
+        if isinstance(cur, ToolError) and "timed out" in str(cur).lower():
+            return True
+        cur = cur.__cause__ or cur.__context__
+    return False
 
 
 def _resolve_cache_path(cache_path: Path | str | None | object) -> Path | None:
@@ -224,7 +102,10 @@ def create_server(
     cookie_name: str | None = None,
     base_url: str | None = None,
     openapi_path: Path | str | None = None,
+    instructions_path: Path | str | None = None,
     timeout: float | None = None,
+    max_retries: int | None = None,
+    retry_backoff: float | None = None,
     validate_output: bool | None = None,
     trust_env: bool | None = None,
     compact_response: bool | None = None,
@@ -241,6 +122,13 @@ def create_server(
         openapi_path or os.getenv("DHU_OPENAPI_PATH") or DEFAULT_OPENAPI_PATH
     )
     spec = load_openapi_spec(resolved_openapi_path)
+
+    resolved_instructions_path = (
+        instructions_path
+        or os.getenv("DHU_INSTRUCTIONS_PATH")
+        or DEFAULT_INSTRUCTIONS_PATH
+    )
+    instructions = load_server_instructions(resolved_instructions_path)
 
     resolved_cookie_name = cookie_name or os.getenv(
         "DHU_COOKIE_NAME", DEFAULT_COOKIE_NAME
@@ -282,6 +170,14 @@ def create_server(
     if timeout is None:
         timeout = float(os.getenv("DHU_HTTP_TIMEOUT", str(DEFAULT_TIMEOUT)))
 
+    if max_retries is None:
+        max_retries = int(os.getenv("DHU_HTTP_MAX_RETRIES", str(DEFAULT_MAX_RETRIES)))
+
+    if retry_backoff is None:
+        retry_backoff = float(
+            os.getenv("DHU_HTTP_RETRY_BACKOFF", str(DEFAULT_RETRY_BACKOFF))
+        )
+
     if validate_output is None:
         validate_output = os.getenv("DHU_VALIDATE_OUTPUT", "false").lower() in {
             "1",
@@ -322,7 +218,6 @@ def create_server(
     )
 
     cookie_receiver: CookieReceiverServer | None = None
-    receiver_url: str | None = None
     if enable_cookie_server:
         cookie_receiver = CookieReceiverServer(
             cookie_store,
@@ -332,12 +227,13 @@ def create_server(
             sync_token=resolved_sync_token,
         )
         cookie_receiver.start()
-        receiver_url = cookie_receiver.cookie_url
 
     client = create_http_client(
         base_url=base_url,
         cookie_store=cookie_store,
         timeout=timeout,
+        max_retries=max_retries,
+        retry_backoff=retry_backoff,
         trust_env=trust_env,
         compact_response=compact_response,
         transport=transport,
@@ -347,7 +243,7 @@ def create_server(
         openapi_spec=spec,
         client=client,
         name=spec.get("info", {}).get("title", "DHU Lesson Selection MCP"),
-        instructions=SERVER_INSTRUCTIONS,
+        instructions=instructions,
         validate_output=validate_output,
         forward_client_headers=False,
     )
@@ -367,6 +263,49 @@ def create_server(
             ensure_ascii=False,
             indent=2,
         )
+
+    @mcp.tool(
+        name="retry_tool",
+        description=(
+            "通用工具重试调用器：按指定工具名与参数调用目标工具，"
+            "当遇到超时时按给定间隔重试，直到成功返回或达到最大重试次数。"
+            "若指定的工具名不存在，将抛出异常。"
+        ),
+        output_schema=None,
+    )
+    async def retry_tool(
+        tool_name: str,
+        arguments: dict[str, Any] | None = None,
+        max_retries: int = 3,
+        retry_interval: float = 1.0,
+    ) -> ToolResult:
+        if max_retries < 0:
+            raise ValueError("max_retries 不能小于 0。")
+        if retry_interval < 0:
+            raise ValueError("retry_interval 不能小于 0。")
+        if tool_name == "retry_tool":
+            raise ValueError("不能通过 retry_tool 递归调用自身。")
+        if await mcp.get_tool(tool_name) is None:
+            raise NotFoundError(f"工具不存在: {tool_name!r}")
+
+        for attempt in range(max_retries + 1):
+            try:
+                return await mcp.call_tool(tool_name, arguments or {})
+            except Exception as exc:
+                if not _is_timeout_exception(exc) or attempt >= max_retries:
+                    raise
+                logger.warning(
+                    "Tool %r timed out (%s); retrying (%d/%d) in %.2fs",
+                    tool_name,
+                    exc,
+                    attempt + 1,
+                    max_retries,
+                    retry_interval,
+                )
+                if retry_interval > 0:
+                    await asyncio.sleep(retry_interval)
+
+        raise RuntimeError("Unreachable retry loop termination")  # pragma: no cover
 
     # Expose handles for programmatic lifecycle management & testing
     mcp._cookie_store = cookie_store  # type: ignore[attr-defined]
@@ -390,6 +329,19 @@ def main() -> None:
         if cookie_receiver is not None:
             cookie_receiver.stop()
 
+
+__all__ = [
+    "COOKIE_STATUS_RESOURCE_URI",
+    "DEFAULT_INSTRUCTIONS_PATH",
+    "DEFAULT_MAX_RETRIES",
+    "DEFAULT_RETRY_BACKOFF",
+    "DEFAULT_TIMEOUT",
+    "RetryingAsyncTransport",
+    "create_http_client",
+    "create_server",
+    "load_server_instructions",
+    "main",
+]
 
 if __name__ == "__main__":
     main()

@@ -23,11 +23,13 @@ packages = ["src/dhu_lesson_mcp"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "openapi" = "dhu_lesson_mcp/openapi"
+"prompts" = "dhu_lesson_mcp/prompts"
 
 [tool.hatch.build.targets.sdist]
 include = [
     "/src",
     "/openapi",
+    "/prompts",
     "/chrome-extension",
     "/tests",
     "/README.md",

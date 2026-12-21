@@ -46,6 +46,7 @@ jobs:
               names = set(zf.namelist())
           assert 'dhu_lesson_mcp/openapi/openapi.yaml' in names
           assert 'dhu_lesson_mcp/openapi/paths/get_student_info.yaml' in names
+          assert 'dhu_lesson_mcp/prompts/agent_instructions.md' in names
           print('Wheel verified:', wheels[0].name)
           "
 

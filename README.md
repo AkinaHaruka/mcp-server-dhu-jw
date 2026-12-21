@@ -27,7 +27,7 @@
 
 - `dhu://cookie/status` — 返回当前 Cookie 是否就绪（`ready`、`status`、`source`、`has_jsessionid`、`has_node_cookie`、`cookie_names`、`updated_at`、`message`），**不暴露 Cookie 原文**。
 
-### Tools（8 个接口工具）
+### Tools（8 个 OpenAPI 工具 + 1 个通用重试工具）
 
 由 [openapi/openapi.yaml](openapi/openapi.yaml) 自动生成：
 
@@ -39,6 +39,10 @@
 6. `check_course_conflict` — 按 `cttId` 进行选课冲突检测
 7. `select_course` — 按 `cttId`、`needMaterial` 提交选课
 8. `drop_course` — 按 `courseCode`、`classNo`、`cancelType` 退选课程
+
+通用辅助工具：
+
+9. `retry_tool` — 通用超时重试调用工具（接受 `tool_name`、`arguments`、`max_retries`、`retry_interval`，工具不存在时抛出异常，遇超时按间隔重试直至成功或达到最大次数）
 
 ---
 
@@ -103,7 +107,9 @@ uv sync
 | `DHU_COOKIE_SYNC_TOKEN` | 否 | 空 | 可选同步密钥，设置后扩展需在弹窗中填写一致的 Token |
 | `DHU_COOKIE_CACHE_PATH` | 否 | `~/.dhu-lesson-mcp/cookie.json` | Cookie 持久化缓存路径（重开 MCP 自动恢复；设为空禁用） |
 | `DHU_BASE_URL` | 否 | `https://jwgl.dhu.edu.cn/dhu` | 教务系统接口基础 URL |
-| `DHU_HTTP_TIMEOUT` | 否 | `30` | HTTP 请求超时时间（秒） |
+| `DHU_HTTP_TIMEOUT` | 否 | `10` | 单次 HTTP 请求最大等待/超时时间（秒） |
+| `DHU_HTTP_MAX_RETRIES` | 否 | `2` | 超时、网络异常或 `502`/`503`/`504` 时的最大重试次数（设为 `0` 禁用重试） |
+| `DHU_HTTP_RETRY_BACKOFF` | 否 | `0.5` | 重试指数退避基准时间（秒，按 `backoff * 2^attempt` 递增） |
 | `DHU_TRUST_ENV` | 否 | `false` | 是否继承系统代理（默认直连教务系统避免代理超时） |
 | `DHU_COMPACT_RESPONSE` | 否 | `true` | 是否按白名单精简响应字段并剔除空值以节省上下文（设为 `false` 返回原始全量字段） |
 | `MCP_TRANSPORT` | 否 | `stdio` | 传输方式：`stdio`、`http` / `streamable-http`、`sse` |
@@ -120,11 +126,14 @@ mcp-server-dhu-jw/
 │   ├── openapi.yaml             # 入口文档
 │   ├── paths/                   # 8 个教务与选课接口定义
 │   └── components/              # 公共请求头与数据模型
+├── prompts/
+│   └── agent_instructions.md    # 提供给 Agent 的独立提示词文件
 ├── src/dhu_lesson_mcp/
 │   ├── cookie_bridge.py         # Cookie 存储、持久化缓存与本地接收服务（127.0.0.1:18765）
+│   ├── http_client.py           # HTTP 客户端（Cookie 注入、表单规范化、超时重传与过期检测）
 │   ├── openapi_loader.py        # 多文件 OpenAPI $ref 自动解析与打包器
 │   ├── response_filter.py       # 按端点白名单精简响应字段（节省 LLM 上下文）
-│   └── server.py                # FastMCP 服务器入口（含 dhu://cookie/status 资源）
+│   └── server.py                # FastMCP 服务器组装（OpenAPI 工具、Resource 与 retry_tool）
 ├── tests/
 │   └── test_server.py           # 单元测试（OpenAPI 解析、Cookie 同步桥、Resource、8 工具请求）
 ├── .env.example                 # 可选环境变量示例
